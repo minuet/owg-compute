@@ -5,23 +5,28 @@ dynamic topography come out of the solution instead of being placed). ASPECT v3.
 material model, data and solver settings of its cookbook "steinberger" (Steinberger & Calderwood 2006 viscosity with
 lateral temperature dependence, pyrolite tables from Perple_X / Stixrude), in 3D.
 Inputs: results/aspect_global_inputs_<delivery>.npz (mantle/aspect_global_inputs.py), written here as ASPECT ascii
-boundary files (m/s, spherical unit vectors r, east, south).
+boundary files (m/yr: with 'Use years in output' ASPECT divides the file values by its year, source/boundary_velocity/
+ascii_data.cc:119; spherical unit vectors r, east, south).
 Output per run: statistics, log, the surface dynamic topography at the step nearest to every 5 Myr mark, checkpoint
 (restart.zip resumes a run in the next segment), timing. Smoke (ASPECT_SMOKE=1): a few steps only, for the cost per step.
-Env: ASPECT_REF (global refinement, 3), ASPECT_WALL_H (5.3), ASPECT_SMOKE, ASPECT_STEPS (smoke steps, 5), DELIVERY.
+Mesh: surface of 6 x 4^LAT_REF cells extruded radially (Custom mesh subdivision = list of radial values): layers of
+TOP_DZ_KM down to TOP_DEPTH_KM (lithosphere, mantle/diag/boundary_layer_resolution.py), DEEP_N equal layers below.
+Env: ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_WALL_H (5.3), ASPECT_SMOKE, ASPECT_STEPS (smoke steps, 5), DELIVERY.
 Usage (cloud): python aspect_global.py
 """
 import glob, json, os, re, shutil, subprocess, time, zipfile
 import numpy as np
 
 A = "/tmp/aspect"; B = "/tmp/aspect-build"; D = os.environ.get("ASPECT_DIR", "/tmp/run"); OUT = f"{D}/output"
-REF = int(os.environ.get("ASPECT_REF", "3"))
+LAT_REF = int(os.environ.get("ASPECT_LAT_REF", "5"))      # 6144 surface cells, ~290 km (as the speed test; PARAM_AUDIT 12.12)
+TOP_DZ_KM = float(os.environ.get("ASPECT_TOP_DZ_KM", "50"))  # layer thickness in the lithosphere (PARAM_AUDIT 12.12)
+TOP_DEPTH_KM = 300.0                      # thick continental lithosphere ~250 km plus margin (PARAM_AUDIT 12.12)
+DEEP_N = 9                                # layers below: ~288 km, about the lateral cell size (PARAM_AUDIT 12.12)
 WALL_H = float(os.environ.get("ASPECT_WALL_H", "5.3"))
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 STEPS = int(os.environ.get("ASPECT_STEPS", "5"))
 DELIVERY = os.environ.get("DELIVERY", "earth_standin")
-TAG = f"aspect_global_r{REF}" + ("_smoke" if SMOKE else "")
-YEAR_S = 60 * 60 * 24 * 365.2425          # ASPECT's year (include/aspect/global.h)
+TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_smoke" if SMOKE else "")
 R_CMB, R_TOP = 3481000.0, 6371000.0       # PREM core-mantle boundary and surface (cookbook steinberger)
 T_TOP, T_CMB = 273.0, 3773.0              # cookbook steinberger
 T_ADIABAT = 1613.0                        # cookbook steinberger: adiabatic surface temperature
@@ -31,7 +36,9 @@ CHECKPOINT_S = 1800                       # technical: at most 30 min lost when 
 DT_OUT_YR = 5e6                           # keep dynamic topography every 5 Myr (delivery snapshot spacing)
 VIZ_YR = 5e7                              # technical: a picture every 50 Myr for checking
 os.makedirs("results", exist_ok=True)
-res = {"ref": REF, "smoke": SMOKE, "delivery": DELIVERY}
+R_LIST = sorted([R_CMB + (R_TOP - TOP_DEPTH_KM * 1e3 - R_CMB) * i / DEEP_N for i in range(1, DEEP_N + 1)]
+                + [R_TOP - d * 1e3 for d in np.arange(TOP_DZ_KM, TOP_DEPTH_KM - 1e-6, TOP_DZ_KM)])
+res = {"lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": len(R_LIST) + 1, "smoke": SMOKE, "delivery": DELIVERY}
 
 
 def run(cmd, cwd="/tmp", timeout=None):
@@ -48,7 +55,7 @@ def run(cmd, cwd="/tmp", timeout=None):
 
 def write_velocity_files():
     z = np.load(f"results/aspect_global_inputs_{DELIVERY}.npz")
-    u = float(z["unit_m_per_yr"]) / YEAR_S
+    u = float(z["unit_m_per_yr"])            # m/yr
     lon, col = np.radians(z["lon_deg"]), np.radians(z["colat_deg"])
     LO, CO = np.meshgrid(lon, col)
     os.makedirs(f"{D}/vel", exist_ok=True)
@@ -88,6 +95,9 @@ subsection Geometry model
   subsection Spherical shell
     set Inner radius = {R_CMB:.0f}
     set Outer radius = {R_TOP:.0f}
+    set Custom mesh subdivision = list of radial values
+    set List of radial values = {', '.join(f'{r:.0f}' for r in R_LIST)}
+    set Initial lateral refinement = {LAT_REF}
   end
 end
 subsection Boundary velocity model
@@ -151,7 +161,7 @@ subsection Compositional fields
   set Compositional field methods = prescribed field
 end
 subsection Mesh refinement
-  set Initial global refinement = {REF}
+  set Initial global refinement = 0
   set Initial adaptive refinement = 0
   set Time steps between mesh refinement = 0
 end
