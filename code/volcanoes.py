@@ -29,23 +29,7 @@ ARC_KM = 213.0           # trench -> volcanic front, Earth median (GVP subductio
 RIFT_OPEN_M_YR = 0.0     # any opening; Youden optimum on the model's ContinentalRift labels (PARAM_AUDIT 12.4)
 
 
-def xyz(lon, lat):
-    lo, la = np.radians(lon), np.radians(lat)
-    return np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], -1)
-
-
-def lonlat(x):
-    x = np.asarray(x, float)
-    return np.degrees(np.arctan2(x[..., 1], x[..., 0])), np.degrees(np.arcsin(np.clip(x[..., 2], -1, 1)))
-
-
-def lookup(lon, lat, z, x):
-    """Value of the regular lat-lon grid z[lat, lon] at the node nearest to each unit vector x."""
-    plo, pla = lonlat(x)
-    dlo, dla = lon[1] - lon[0], lat[1] - lat[0]
-    j = np.rint(((plo - lon[0]) % 360.0) / dlo).astype(int) % len(lon)
-    i = np.clip(np.rint((pla - lat[0]) / dla).astype(int), 0, len(lat) - 1)
-    return z[i, j]
+from sphere import xyz, lonlat, lookup   # moved to common/sphere.py
 
 
 def plate_velocity(rot, t, pid, x, radius_m, t_oldest):

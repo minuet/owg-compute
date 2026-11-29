@@ -1,91 +1,106 @@
-"""Conjugate margins: pairs of coasts that were split by the same continental rift and drifted apart (South America and
-Africa on Earth). These are the coasts that can be seen to fit back together; finding them from coast shapes alone did
-not work on Earth (fit_earth_check.py: the Bullard 1965 fit of South America and Africa scored no better than unrelated
-pairs), so they are taken from the planet's own history (records.npz rift_time of the thinned rift margins).
+"""Conjugate margins (RULES.md A18 "conjugate margins fit back together"; the evidence Wegener used): pairs of today's
+coasts that were the two sides of one continental rift and drifted apart (South America and Africa on Earth).
+Finding them from coast shapes alone does not work on Earth (fit_earth_check.py), so they come from the plate history.
 
-A pair counts as a visible fit when:
-  - both sides keep >= MIN_MARGIN_KM of margin from the same rift (the two sides are now on different landmasses),
-  - the margins are now >= MIN_GAP_KM apart (an ocean opened between them),
-  - >= 70% of each margin was not deformed afterwards (no later mountain building or folding),
-  - closing the ocean (best rotation of one margin onto the other) leaves an RMS misfit <= MAX_RMS_KM.
-Landmasses as in look_check (fine replay raster if present).
+Rewritten 2026-11-29 for the hand-off format (E-1129-D09); the force-model version used particle records and closed the
+two sides with a best-fit rotation. Here, for every rift event of the delivery (events table, plate pair a;b, start and
+end): all rift samples of that pair during the event (geology volcano list rift.csv, every snapshot) are carried to today
+once with plate a and once with plate b (the delivery's rotations). The two sets are the two margins. They close exactly
+by construction (same samples, rigid plates), so the old misfit test is not needed. For each pair reported:
+  side lengths today (km, farthest-point span), gap between the sides today (km, nearest points), the landmass each side
+  is on (terrain of surface/terrain.py, nearest piece, share of land), intact = share of side samples with no collision
+  record younger than the end of the rift (geology lithology record), and the share of side samples on continental crust
+  today (information only: the samples sit on the continent-ocean boundary, where a 0.5-degree lookup lands on either
+  side, so it cannot tell a consumed margin from a surviving one).
+A pair has drifted apart when the rift has ended (the boundary stopped being continental on both sides, i.e. it became an
+ocean or stopped) and its two sides are on different landmasses today. A18 counts as met when at least one pair has. No length, gap or intact
+thresholds: the force-model version used 1000 km, 500 km and 70 % without a derivation (PARAM_AUDIT 12.7); the numbers are
+listed for the user to judge with the preview.
 
-Usage: .venv/bin/python planet-history-sim/surface/conjugate_check.py seed [seed ...]   (writes results/planet_m1_seed<N>/conjugates.json)
+Usage: .venv/bin/python planet-history-sim/surface/conjugate_check.py [terrain name]   (default earth_standin; needs
+geology/volcanoes.py and geology/lithology.py on the same delivery; writes conjugates.json into the terrain folder)
 """
-from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
-import json, sys
+import csv, json, sys
+from collections import defaultdict
+from pathlib import Path
 import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
+import netCDF4
+import pygplates
 import look_check as L
-import fit_check as F
-from plate_checks import HERE
-
-MIN_MARGIN_KM, MIN_GAP_KM, MAX_RMS_KM = 1000.0, 500.0, 150.0
-
-
-def close_fit(a, b):
-    """Rotation of point set b onto point set a (ICP, trimmed); returns (rms km, rotation)."""
-    ca, cb = a.mean(0), b.mean(0)
-    ca /= np.linalg.norm(ca); cb /= np.linalg.norm(cb)
-    ax = np.cross(cb, ca)
-    M0 = F.rot(ax, np.arccos(np.clip(ca @ cb, -1, 1))) if np.linalg.norm(ax) > 1e-9 else np.eye(3)
-    ta, best = cKDTree(a), None
-    for spin in np.radians(np.arange(0, 360, 15)):
-        M = F.rot(ca, spin) @ M0
-        for _ in range(30):
-            P = b @ M.T
-            d, j = ta.query(P)
-            k = d <= np.quantile(d, 0.8)
-            M = F.kabsch(P[k], a[j[k]]) @ M
-        d = ta.query(b @ M.T)[0] * L.R
-        rms = float(np.sqrt((d ** 2).mean()))
-        if best is None or rms < best[0]:
-            best = (rms, M)
-    return best
+import terrain_io as TIO
+from handoff import Delivery
+from owg_paths import res
+from sphere import xyz, lonlat, lookup
 
 
-def check(seed):
-    src = res("tectonics") / f"planet_m1_seed{seed}"
-    rec = np.load(src / "records.npz")
-    grid = np.load(src / "terrain.npz")["grid"]
-    f = src / "fine/terrain_fine.npz"
-    d = np.load(f if f.exists() else src / "terrain.npz")
-    land = (d["elev"][cKDTree(d["grid"]).query(L.G)[1]] > 0).reshape(L.H, L.W)
-    lab = L.pieces(land, 0 if f.exists() else 2)[1]
-    # every particle -> nearest landmass (margins can be under the shelf now)
-    idx = ndimage.distance_transform_edt(lab == 0, return_distances=False, return_indices=True)
-    labn = lab[idx[0], idx[1]].ravel()
-    cell = cKDTree(L.G).query(grid)[1]
-    piece = labn[cell]
-    tot = {i: (lab == i).sum() for i in np.unique(lab[lab > 0])}
-    T_all = rec["rift_time"]
-    later = lambda t: (rec["orogen_time"] > 0) & (rec["orogen_time"] < t) | (rec["fold_time"] > 0) & (rec["fold_time"] < t)
+def to_present(rot, t, pid, x):
+    """Unit vectors x at time t on plate pid -> today's position."""
+    e = rot.get_rotation(float(t), int(pid)).get_inverse()
+    return np.array([(e * pygplates.PointOnSphere(*p)).to_xyz() for p in x])
+
+
+def span_km(p, R):
+    a = p[np.argmax(np.linalg.norm(p - p[0], axis=1))]
+    b = p[np.argmax(np.linalg.norm(p - a, axis=1))]
+    return float(2 * np.arcsin(min(np.linalg.norm(a - b) / 2, 1)) * R)
+
+
+def main():
+    name = sys.argv[1] if len(sys.argv) > 1 else "earth_standin"
+    T = TIO.load(name)
+    R = T["radius_km"]
+    d = Delivery(res("tectonics") / T["name"])
+    rot = pygplates.RotationModel(str(d.path("rotations")))
+    # landmasses today on the look_check raster; every point goes to the nearest piece (margins can be under the shelf)
+    L.R = R; L.CELL = (np.pi * R / L.H) ** 2 * np.cos(L.LA)
+    land = TIO.on_cells(T, np.degrees(L.LAT), np.degrees(L.LON)) > 0
+    ar, lab, ids = L.pieces(land)
+    share = dict(zip(ids.tolist(), (ar / ar.sum()).tolist()))
+    near = lab[tuple(ndimage.distance_transform_edt(lab == 0, return_distances=False, return_indices=True))]
+    piece = lambda x: near[np.clip(((90 - lonlat(x)[1]) * 4).astype(int), 0, L.H - 1), ((lonlat(x)[0] + 180) * 4).astype(int) % L.W]
+    # survival (as geology/volcanoes.Today.survives) and collision record today
+    cont = [k for k, v in d.crust_type_codes.items() if v.startswith("大陆")]
+    ct = d.grid("crust_type", 0.0)
+    lit = netCDF4.Dataset(res("geology") / f"lithology_{T['name']}/record.nc")
+    coll = (np.asarray(lit["lon"][:]), np.asarray(lit["lat"][:]), np.ma.filled(lit["collision_youngest_ma"][:], np.nan))
+    rows = defaultdict(list)
+    for r in csv.DictReader(open(res("geology") / f"volcanoes_{T['name']}/rift.csv")):
+        rows[frozenset(r["plate_ids"].split(";"))].append((float(r["time_ma"]), float(r["lon"]), float(r["lat"])))
     out = []
-    for T in sorted(set(np.round(T_all[T_all > 0]).tolist())):
-        sel = np.nonzero(np.round(T_all) == T)[0]
-        ps, cnt = np.unique(piece[sel], return_counts=True)
-        sides = [p for p, c in zip(ps, cnt) if c >= 5]
-        for i, a in enumerate(sides):
-            for b in sides[i + 1:]:
-                A, B = sel[piece[sel] == a], sel[piece[sel] == b]
-                la, lb = L.span(grid[A]), L.span(grid[B])
-                gap = float(cKDTree(grid[A]).query(grid[B])[0].min() * L.R)
-                intact = min(1 - later(T)[A].mean(), 1 - later(T)[B].mean())
-                rms, _ = close_fit(grid[A], grid[B])
-                big = lambda p: round(100 * tot[p] / sum(tot.values()), 1)
-                fits = bool(min(la, lb) >= MIN_MARGIN_KM and gap >= MIN_GAP_KM and intact >= 0.7 and rms <= MAX_RMS_KM)
-                out.append(dict(rift_myr=T, landA=big(a), landB=big(b), marginA_km=round(la), marginB_km=round(lb),
-                                gap_km=round(gap), intact=round(float(intact), 2), rms_km=round(rms), fits=fits))
-    out.sort(key=lambda r: (not r["fits"], -min(r["marginA_km"], r["marginB_km"])))
-    res = {"seed": seed, "grid": "fine" if f.exists() else "coarse", "fits": [r for r in out if r["fits"]], "pairs": out}
-    (src / "conjugates.json").write_text(json.dumps(res, indent=1))
-    return res
+    for e in csv.DictReader(open(d.path("events"))):
+        if e["type"] != "rift":
+            continue
+        a, b = e["plate_ids"].split(";")
+        t0, t1 = float(e["t_start_ma"]), float(e["t_end_ma"]) if e["t_end_ma"] else 0.0
+        s = [r for r in rows[frozenset((a, b))] if t1 <= r[0] <= t0]
+        if len(s) < 2:
+            continue
+        side = {}
+        for pid in (a, b):
+            x0 = np.vstack([to_present(rot, t, pid, xyz(np.array([q[1] for q in s if q[0] == t]), np.array([q[2] for q in s if q[0] == t])))
+                            for t in sorted({q[0] for q in s})])
+            cy = lookup(*coll, x0)
+            pc = piece(x0)
+            main_piece = int(np.bincount(pc).argmax())
+            side[pid] = {"x": x0, "on_continental_crust": round(float(np.isin(lookup(*ct, x0), cont).mean()), 2),
+                         "piece": main_piece, "land_share": round(share.get(main_piece, 0.0), 3),
+                         "intact": round(float((~(cy < t1)).mean()), 2), "length_km": round(span_km(x0, R))}
+        A, B = side[a], side[b]
+        gap = float(2 * np.arcsin(min(cKDTree(A["x"]).query(B["x"])[0].min() / 2, 1)) * R)
+        apart = bool(e["t_end_ma"]) and bool(A["piece"] and B["piece"] and A["piece"] != B["piece"])
+        out.append({"event_id": e["event_id"], "plates": f"{a};{b}", "rift_start_ma": t0, "rift_end_ma": t1, "samples": len(s),
+                    "gap_km": round(gap), "drifted_apart": apart,
+                    **{f"{k}_{n}": v[k] for n, v in (("A", A), ("B", B)) for k in ("length_km", "land_share", "intact", "on_continental_crust")}})
+    out.sort(key=lambda r: (not r["drifted_apart"], -min(r["length_km_A"], r["length_km_B"])))
+    res_ = {"terrain": name, "pairs_apart": sum(r["drifted_apart"] for r in out), "A18_met": any(r["drifted_apart"] for r in out),
+            "pairs": out}
+    (T["dir"] / "conjugates.json").write_text(json.dumps(res_, ensure_ascii=False, indent=1))
+    print(f"{name}: rift events {len(out)}, drifted apart {res_['pairs_apart']}")
+    for r in out[:15]:
+        print(" ", json.dumps(r, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    for s in map(int, sys.argv[1:]):
-        r = check(s)
-        print(f"seed {s} ({r['grid']}) visible fits {len(r['fits'])}: " + "; ".join(
-            f"{p['rift_myr']:.0f} Myr {p['landA']}%<->{p['landB']}% margins {p['marginA_km']}/{p['marginB_km']} km gap {p['gap_km']} "
-            f"intact {p['intact']} misfit {p['rms_km']} km{' FIT' if p['fits'] else ''}" for p in r["pairs"][:4]))
+    main()

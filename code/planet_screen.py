@@ -4,18 +4,18 @@ For every planet that passed all A/C checks: terrain -> 1 degree grid -> rough c
 longitude spread. Earth values come from the same estimator on Earth (habitable ~71%, desert ~13%, cold ~16%).
 Migration (B7) needs straits of 100-200 km, below the coarse grid: checked after the fine replay.
 
-Usage: .venv/bin/python planet-history-sim/surface/planet_screen.py [seed ...]   (default: all seeds of round $ROUND (v2) whose log says ALL CHECKS PASS)
-Results are merged into results/screen_climate.json; each seed gets strict pass / within tolerance / fail and a score (0 = on target).
+Input: the terrain of surface/terrain.py (terrain_io.py), rifts for the story start from the geology volcano list.
+Usage: .venv/bin/python planet-history-sim/surface/planet_screen.py [terrain name ...]   (default earth_standin)
+Writes screen.json into each terrain folder: strict pass / within tolerance / fail and a score (0 = on target).
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
-import glob, json, os, re, sys
+import json, sys
+from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 from climate_rough import climate_grid, biome_shares
-from plate_checks import HERE
-from plate_engine import xyz_to_latlon
+import terrain_io as TIO
 
-R_PLANET = 6000.0
 HAB_ZONE_KM2 = 1.0e6    # B9c: habitable land needed in every ZONES adjacent time zones (about two Frances)
 ZONES = 4
 TOL_FRAC = 0.5          # tolerance = this x the estimator's error on Earth (RULES.md B4c)
@@ -27,27 +27,28 @@ LAT = 90 - (np.arange(H) + 0.5)
 LON = -180 + np.arange(W) + 0.5
 
 
-def to_grid(xyz, values):
-    la, lo = np.radians(LAT)[:, None] * np.ones((1, W)), np.radians(LON)[None, :] * np.ones((H, 1))
-    g = np.column_stack([(np.cos(la) * np.cos(lo)).ravel(), (np.cos(la) * np.sin(lo)).ravel(), np.sin(la).ravel()])
-    return values[cKDTree(xyz).query(g)[1]].reshape(H, W)
-
-
 RIFT_FLANK_KM = 150
 
 
-def screen(seed, path=None):
-    src = path or res("tectonics") / f"planet_m1_seed{seed}"
-    t = np.load(src / "terrain.npz")
-    st = np.load(src / "state.npz")
-    elev = to_grid(t["grid"], t["elev"])
-    rift_d = to_grid(t["grid"], t["rift_dist_km"]) if "rift_dist_km" in t.files else np.full((H, W), np.inf)
+def screen(name, t=0.0):
+    T = TIO.load(name, t)
+    R_PLANET = T["radius_km"]
+    e = TIO.on_cells(T, LAT, LON)
+    w = np.cos(np.radians(LAT))[:, None] * np.ones((1, W))
+    missing = float(w[np.isnan(e)].sum() / w.sum())
+    # cells without a height count as sea: the estimator only uses the land mask and max(elev, 0); reported as missing
+    elev = np.where(np.isnan(e), 0.0, e)
     land = elev > 0
+    rx = TIO.rift_xyz(T)
+    rift_d = np.full((H, W), np.inf)
+    if rx is not None and len(rx):
+        la, lo = np.radians(LAT)[:, None] * np.ones((1, W)), np.radians(LON)[None, :] * np.ones((H, 1))
+        g = np.column_stack([(np.cos(la) * np.cos(lo)).ravel(), (np.cos(la) * np.sin(lo)).ravel(), np.sin(la).ravel()])
+        rift_d = (2 * np.arcsin(np.minimum(cKDTree(rx).query(g)[0] / 2, 1)) * R_PLANET).reshape(H, W)
     clim = climate_grid(elev, land, R_PLANET)
     B = clim["B"]
     sh = biome_shares(B, LAT)
     habit = sum(sh[k] for k in (0, 1, 3, 4, 5)); desert = sh[2]; cold = sh[6] + sh[7] + sh[8]
-    w = np.cos(np.radians(LAT))[:, None] * np.ones((1, W))
     # story start (B6): tropical savanna cell with rainforest within ~4 cells and highland (>1200 m) within ~4 cells
     starts = []
     for y in np.nonzero(np.abs(LAT) <= 15)[0]:
@@ -117,7 +118,8 @@ def screen(seed, path=None):
         "pass" if hab_win.min() >= HAB_ZONE_KM2 else "fail",
         f"weakest 4 zones (from {int(np.argmin(hab_win)) * 15 - 180} deg): {hab_win.min() / 1e6:.2f} Mkm2")
     st = [v[0] for v in checks.values()]
-    return {"seed": seed, "shares": sh, "habitable": habit, "desert": desert, "cold": cold, "lon_gap": gap, "hab_win_min_km2": float(hab_win.min()),
+    return {"seed": T["name"], "terrain_dir": str(T["dir"]), "radius_km": R_PLANET, "missing_height_share": round(missing, 4),
+            "rifts": "missing" if rx is None else len(rx), "shares": sh, "habitable": habit, "desert": desert, "cold": cold, "lon_gap": gap, "hab_win_min_km2": float(hab_win.min()),
             "story_starts": starts[:5], "rift_start": bool(starts) and starts[0][3] == "rift",
             "checks": {k: {"pass": v[0] == "pass", "status": v[0], "value": v[1]} for k, v in checks.items()},
             "deferred": [k for k, v in checks.items() if v[0] == "defer"],
@@ -127,27 +129,15 @@ def screen(seed, path=None):
 
 
 def main():
-    seeds = [int(a) for a in sys.argv[1:]]
-    if not seeds:                                    # every seed of the round (env ROUND, default v2) whose log says ALL CHECKS PASS
-        for f in glob.glob(str(res("tectonics") / f"{os.environ.get('ROUND', 'v2')}/batch_*.log")):
-            if "ALL CHECKS PASS" in open(f).read():
-                seeds.append(int(re.search(r"batch_(\d+)\.log", f).group(1)))
-    seeds = sorted(set(seeds))
-    out = []
-    for s in seeds:
-        r = screen(s)
-        out.append(r)
+    for name in sys.argv[1:] or ["earth_standin"]:
+        r = screen(name)
         flag = "PASS" if r["all_pass"] else ("near" if r["within_tolerance"] else "fail")
-        print(f"seed {s:4d} [{flag}] score {r['score']:5.2f}  habitable {r['habitable']*100:4.1f}%  desert {r['desert']*100:4.1f}%  cold {r['cold']*100:4.1f}% "
+        print(f"{name} [{flag}] score {r['score']:5.2f}  habitable {r['habitable']*100:4.1f}%  desert {r['desert']*100:4.1f}%  cold {r['cold']*100:4.1f}% "
               f"(ice {r['shares'][7]*100:.1f}, tundra {r['shares'][6]*100:.1f})  starts {len(r['story_starts'])}"
-              f"{' (rift)' if r['rift_start'] else ''}  lon gap {r['lon_gap']}")
-    print("candidates (within tolerance), best first:",
-          " ".join(f"{r['seed']}{'R' if r['rift_start'] else ''}" for r in sorted(out, key=lambda r: r["score"]) if r["within_tolerance"]))
-    # merge into the existing file so screening one seed does not drop the others
-    path = res("surface") / "screen_climate.json"
-    old = {r["seed"]: r for r in json.loads(path.read_text())} if path.exists() else {}
-    old.update({r["seed"]: r for r in out})
-    path.write_text(json.dumps([old[k] for k in sorted(old)], indent=1))
+              f"{' (rift)' if r['rift_start'] else ''}  lon gap {r['lon_gap']}  no height {r['missing_height_share']*100:.1f}%")
+        for k, v in r["checks"].items():
+            print(f"  {v['status']:5s} {k}: {v['value']}")
+        (Path(r["terrain_dir"]) / "screen.json").write_text(json.dumps(r, indent=1, default=float))
 
 
 if __name__ == "__main__":

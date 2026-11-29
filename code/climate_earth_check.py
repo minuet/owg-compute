@@ -1,5 +1,7 @@
-"""Earth check of climate_rough.py (RULES.md C2): Köppen map (Kottek 2006) vs the estimator at 1 degree, ETOPO5 relief."""
-import numpy as np, time
+"""Earth check of climate_rough.py (RULES.md C2): Köppen map (Kottek 2006) vs the estimator at 1 degree, ETOPO5 relief.
+Optional argument: a terrain name (surface/terrain.py output, e.g. earth_standin): the relief is then taken from that
+terrain instead of ETOPO5 (cells without a height count as sea level), land cells stay those of the Köppen map."""
+import numpy as np, time, sys
 from pathlib import Path
 from climate_rough import climate_grid, biome_shares
 E = Path(__file__).resolve().parent.parent / "reference/earth"
@@ -7,6 +9,9 @@ W, H = 360, 180
 raw = np.fromfile(E / "topography/ETOPO5.DAT", dtype=">i2").reshape(2160, 4320).astype(float)
 raw = np.roll(raw, 2160, axis=1)                               # start at 180W like the Köppen grid
 elev = raw.reshape(H, 12, W, 12).mean(axis=(1, 3))
+if sys.argv[1:]:
+    import terrain_io as TIO
+    elev = np.nan_to_num(TIO.on_cells(TIO.load(sys.argv[1]), 90 - (np.arange(H) + .5), -180 + np.arange(W) + .5), nan=0.0)
 kg = np.full((H, W), -1, int); land = np.zeros((H, W), bool)
 m = {"Af": 0, "Am": 0, "Aw": 1, "As": 1, "BWh": 2, "BWk": 2, "BSh": 3, "BSk": 3, "ET": 6, "EF": 7}
 cnt = np.zeros((H, W)); first = {}

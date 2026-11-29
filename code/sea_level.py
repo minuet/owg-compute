@@ -24,10 +24,7 @@ RHO_W = 1030.0           # sea water density, kg/m3 (textbook)
 MULLER2008_80MA = (85.0, 170.0, 270.0)   # m above present at ~80 Ma: low, best, high (Müller et al. 2008 abstract)
 
 
-def gdh1(age):
-    """Ocean depth (m) from age (Myr), Stein & Stein 1992 GDH1 (as tectonics/ocean_depth_check.gdh1)."""
-    a = np.asarray(age, float)
-    return np.where(a < 20, 2600 + 365 * np.sqrt(np.maximum(a, 0)), 5651 - 2473 * np.exp(-0.0278 * a))
+from ocean_depth import gdh1   # common/ocean_depth.py (Stein & Stein 1992 GDH1)
 
 
 def parsons_sclater(age):

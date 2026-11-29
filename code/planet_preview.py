@@ -1,7 +1,9 @@
 """3D globe preview page (rotatable, climate-coloured) for generated planets, for the user to judge the look (RULES.md B9b).
 
-Usage: .venv/bin/python planet-history-sim/surface/planet_preview.py <out.html> seed [seed ...]
-Uses the fine replay if present (islands visible), else the coarse run. Template: preview_template.html."""
+Usage: .venv/bin/python planet-history-sim/surface/planet_preview.py <out.html> <terrain name> ...
+Terrain: surface/terrain.py output (terrain_io); look.json / migration.json in the terrain folder are shown if present.
+Template: preview_template.html. (The rifted-margin colouring of the force-model era needs conjugate pairs from the plate
+history and is not drawn until conjugate_check.py is rewired.)"""
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, os, re, sys, base64, io, numpy as np
 sys.path.insert(0, ".")
@@ -9,9 +11,9 @@ import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from scipy import ndimage
 from scipy.spatial import cKDTree
 from scipy.sparse.csgraph import connected_components
-from planet_screen import screen, to_grid, R_PLANET, LAT
+from planet_screen import screen, LAT, LON
+import terrain_io as TIO
 from climate_rough import climate_grid
-from plate_checks import HERE
 from pathlib import Path
 COL = np.array([[22,110,60],[196,180,90],[226,196,140],[170,190,110],[80,150,80],[60,105,95],[150,160,140],[245,248,252],[200,200,210]], float)/255
 W, H = 2048, 1024
@@ -21,14 +23,11 @@ G = np.c_[(np.cos(la) * np.cos(lo)).ravel(), (np.cos(la) * np.sin(lo)).ravel(), 
 def b64(arr, **kw):
     buf = io.BytesIO(); plt.imsave(buf, arr, format="jpeg", pil_kwargs={"quality": 88}, **kw); return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 items = []
-for rank, s in enumerate([int(a) for a in sys.argv[2:]], 1):
-    src = res("tectonics") / f"planet_m1_seed{s}"
-    fine = (src / "fine/terrain_fine.npz").exists()
+for rank, s in enumerate(sys.argv[2:], 1):
+    T = TIO.load(s); src = T["dir"]; R_PLANET = T["radius_km"]; fine = True
     r = screen(s)
-    t = np.load(src / "terrain.npz")
-    e1 = to_grid(t["grid"], t["elev"]); B1 = climate_grid(e1, e1 > 0, R_PLANET)["B"]
-    d = np.load(src / "fine/terrain_fine.npz") if fine else t
-    elev = d["elev"][cKDTree(d["grid"]).query(G)[1]].reshape(H, W).astype(float)
+    e1 = np.nan_to_num(TIO.on_cells(T, LAT, LON), nan=0.0); B1 = climate_grid(e1, e1 > 0, R_PLANET)["B"]   # as planet_screen
+    elev = np.nan_to_num(TIO.on_cells(T, np.degrees(lat), np.degrees(lon)), nan=-4000.0)   # display only: no height drawn as deep sea
     land = elev > 0
     # smooth biome boundaries: bilinear upsampling of each biome's 1-degree share, then the strongest one wins
     # (nearest-cell upsampling drew 1-degree stair steps); sea cells take the nearest land biome first
@@ -53,49 +52,6 @@ for rank, s in enumerate([int(a) for a in sys.argv[2:]], 1):
     for c in range(3): img[..., c] = ndimage.gaussian_filter(img[..., c], 0.7, mode="wrap")
     gy, gx = np.gradient(np.where(land, elev, 0))
     img = np.where(land[..., None], np.clip(img * np.clip(1 - (gx - gy) / 700, 0.7, 1.2)[..., None], 0, 1), img)
-    if os.environ.get("MARGINS") == "1" and (src / "records.npz").exists():
-        # rifted margins, only rifts whose two sides drifted apart (user 2026-10-29: same-colour blobs on both sides of a barely
-        # opened rift read as one continent cut by a knife): per rift, the coastal rifted crust splits into pieces on the present
-        # map; the two largest pieces are drawn in that rift's own colour when they are now >= MIN_SEP km apart
-        MIN_SEP = 800
-        rt = np.round(np.load(src / "records.npz")["rift_time"]); gx_ = t["grid"]
-        tree = cKDTree(gx_); sea_ = t["elev"] <= 0
-        coastal = np.array([sea_[nb].any() for nb in tree.query_ball_point(gx_, 200 / R_PLANET)]) & ~sea_
-        pal = np.array([[255, 40, 40], [255, 0, 255], [255, 150, 0], [0, 235, 255], [255, 255, 0], [255, 255, 255]]) / 255
-        k = 0; mg_info = []
-        # only rifts whose two sides still fit (conjugate_check: a FIT pair of major continents, each >= 3% of the land),
-        # so a colour means "these two coasts fit" (user 2026-10-31: colouring every rift pair hid which ones fit)
-        fit_T = None
-        if (src / "conjugates.json").exists():
-            fit_T = {round(p_["rift_myr"]) for p_ in json.loads((src / "conjugates.json").read_text())["pairs"]
-                     if p_["fits"] and min(p_["landA"], p_["landB"]) >= 3}
-        for T in sorted(set(rt[rt > 0].tolist())):
-            if fit_T is not None and round(T) not in fit_T: continue
-            q = gx_[(rt == T) & coastal]
-            if len(q) < 6: continue
-            sub = cKDTree(q); m = sub.sparse_distance_matrix(sub, 250 / R_PLANET).tocsr()
-
-            nc, cl = connected_components(m, directed=False)
-            # several rifts can share one 10-Myr time step, so pieces are paired only when their distance is reachable by
-            # spreading since T (<= 100 km/Myr, i.e. 10 cm/yr full rate); only the biggest pair per rift, one colour each
-            sizes = np.bincount(cl); pcs = [q[cl == i] for i in range(nc) if sizes[i] >= 3]
-            cand = []
-            for i in range(len(pcs)):
-                for j in range(i + 1, len(pcs)):
-                    sep = cKDTree(pcs[i]).query(pcs[j])[0].min() * R_PLANET
-                    if MIN_SEP <= sep <= 100 * T: cand.append((min(len(pcs[i]), len(pcs[j])), i, j, sep))
-            used = set()
-            for _, i, j, sep in sorted(cand, reverse=True):
-                if used: break
-                used |= {i, j}; mg_info.append((T, round(sep)))
-                for side in (pcs[i], pcs[j]):
-                    yy = ((90 - np.degrees(np.arcsin(side[:, 2]))) / 180 * H).astype(int); xx = ((np.degrees(np.arctan2(side[:, 1], side[:, 0])) + 180) / 360 * W).astype(int)
-                    for dy in range(-2, 3):
-                        for dx in range(-2, 3):
-                            if dx * dx + dy * dy <= 4:
-                                img[np.clip(yy + dy, 0, H - 1), (xx + dx) % W] = pal[k % len(pal)]
-                k += 1
-        print(s, "drifted rift pairs (Myr ago, km apart now):", mg_info)
     # landmasses and islands at this resolution
     cell = (np.pi * R_PLANET / H) ** 2 * np.cos(lat)[:, None] * np.ones((1, W))
     lab, n = ndimage.label(land)
@@ -109,7 +65,7 @@ for rank, s in enumerate([int(a) for a in sys.argv[2:]], 1):
     lk = json.loads((src / "look.json").read_text()) if (src / "look.json").exists() else None
     if lk:                                       # continents as look_check counts them (close straits merged, B9b)
         big = lk["continents"]
-    mg = json.loads((src / "fine/migration.json").read_text()) if (src / "fine/migration.json").exists() else None
+    mg = json.loads((src / "migration.json").read_text()) if (src / "migration.json").exists() else None
     items.append(dict(seed=s, rank=rank, strict=False, preview=True, hab=round(r["habitable"]*100,1), des=round(r["desert"]*100,1), cold=round(r["cold"]*100,1),
         ice=round(r["shares"][7]*100,1), tun=round(r["shares"][6]*100,1), rift=r["rift_start"], riftkm=None, start=[st[1], st[2]],
         big=[round(b*100) for b in big], polar=round(polar*100), walk=mg and round(mg["walk_or_raft_150km"]*100), boat=mg and round(mg["coastal_boat_1200km"]*100), finedata=fine,

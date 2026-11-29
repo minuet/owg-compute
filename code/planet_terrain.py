@@ -1,4 +1,6 @@
 """Terrain from the plate state (RULES.md A12, A14, A21, A22).
+SUPERSEDED 2026-11-29 by surface/terrain.py (reads the hand-off format; E-1129-D07). Kept for reference: it was written
+for the abandoned force model and builds thickness from the tectonic setting and pastes Earth distributions on top.
 
 Continents: crustal thickness by tectonic setting, turned into elevation with Earth's measured thickness->elevation
 relation (CRUST1.0 medians, results/crust_elevation_curve.json). Isostasy depends on density ratios, not gravity,

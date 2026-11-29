@@ -9,7 +9,7 @@ A fit counts when, after rotation:
   - the rotated landmass overlaps the other by <= 3% of its area.
 Uses a 0.25 deg raster of the fine replay if present, else the coarse run (coast shapes then only at ~90 km).
 
-Usage: .venv/bin/python planet-history-sim/surface/fit_check.py seed [seed ...]   (writes results/planet_m1_seed<N>/fit.json)
+Usage: .venv/bin/python planet-history-sim/surface/fit_check.py <terrain name> ...   (surface/terrain.py output; writes fit.json into the terrain folder)
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, sys
@@ -17,7 +17,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 import look_check as L
-from plate_checks import HERE
+import terrain_io as TIO
 
 R = L.R
 SPACING_KM = 50.0
@@ -159,11 +159,11 @@ def fit_land(land, match_km, min_frac=0.01):
 
 
 def check(seed):
-    src = res("tectonics") / f"planet_m1_seed{seed}"
-    f = src / "fine/terrain_fine.npz"
-    fine = f.exists()
-    d = np.load(f if fine else src / "terrain.npz")
-    land = (d["elev"][cKDTree(d["grid"]).query(L.G)[1]] > 0).reshape(L.H, L.W)
+    global R
+    T = TIO.load(seed)
+    R = L.R = T["radius_km"]
+    src, fine = T["dir"], True
+    land = TIO.on_cells(T, 90 - (np.arange(L.H) + .5) / 4, -180 + (np.arange(L.W) + .5) / 4) > 0
     pairs = fit_land(land, MATCH_KM if fine else 2 * MATCH_KM)[0]
     for p in pairs:
         p.pop("M")
@@ -173,7 +173,7 @@ def check(seed):
 
 
 if __name__ == "__main__":
-    for s in map(int, sys.argv[1:]):
+    for s in sys.argv[1:]:
         r = check(s)
         print(f"seed {s} ({r['grid']}) fits {len(r['fits'])}: " + "; ".join(
             f"{p['A']}%<->{p['B']}% matched {p['length_km']} km bulge {p['bulge_km']} overlap {p['overlap']} gap {p['gap_km']}" for p in r["best"]))
