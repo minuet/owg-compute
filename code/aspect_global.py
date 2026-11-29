@@ -63,14 +63,13 @@ def write_velocity_files():
 
 
 def prm(start_ma, first_file):
-    end = f"set End step = {STEPS}" if SMOKE else ""
+    end = f"  set End step = {STEPS}\n" if SMOKE else ""   # End step belongs to Termination criteria (end_step.cc)
     term = "end step" if SMOKE else "end time, wall time"
     return f"""
 set Dimension = 3
 set Use years in output instead of seconds = true
 set Start time = 0
 set End time = {start_ma * 1e6:g}
-{end}
 set Output directory = {OUT}
 set Adiabatic surface temperature = {T_ADIABAT}
 set Nonlinear solver scheme = iterated Advection and Stokes
@@ -78,7 +77,7 @@ set Nonlinear solver tolerance = 1e-3
 set Resume computation = auto
 subsection Termination criteria
   set Termination criteria = {term}
-  set Wall time = {WALL_H:g}
+{end}  set Wall time = {WALL_H:g}
   set Checkpoint on termination = true
 end
 subsection Checkpointing
@@ -197,10 +196,18 @@ run(f"git clone -q --depth 1 --branch v3.0.0 https://github.com/geodynamics/aspe
 run(f"cmake -S {A} -B {B} -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1 | tail -3")
 _, _, res["build_s"] = run(f"ninja -C {B} -j 4 2>&1 | tail -3")
 EXE = f"{B}/aspect-release" if os.path.exists(f"{B}/aspect-release") else f"{B}/aspect"
+mem = subprocess.Popen(["bash", "-c", "while sleep 10; do free -m | awk '/Mem:/{print $3}'; done"], stdout=open(f"{D}/mem_used_mb.txt", "w"))
 code, _, s = run(f"export OMP_NUM_THREADS=1 ASPECT_SOURCE_DIR={A}; $(ls /usr/bin/mpirun.openmpi 2>/dev/null || echo mpirun) "
                  f"--use-hwthread-cpus -np 4 {EXE} global.prm >> out.txt 2>&1; e=$?; tail -25 out.txt; exit $e", cwd=D,
                  timeout=int(WALL_H * 3600 + 1200))
+mem.terminate()
 log = open(f"{D}/out.txt").read()
+shutil.copy(f"{D}/out.txt", f"results/{TAG}_out.txt")
+shutil.copy(f"{D}/global.prm", f"results/{TAG}.prm")
+mu = [int(x) for x in open(f"{D}/mem_used_mb.txt").read().split() if x.isdigit()]
+res.update(mem_peak_used_mb=max(mu) if mu else None, mem_before_mb=mu[0] if mu else None,
+           error_lines=[l for l in log.splitlines() if re.search(r"Line <\d+>|error|Error|Exception", l)][:20])
+json.dump(res, open(f"results/{TAG}_run.json", "w"), indent=1)
 steps = re.findall(r"\*\*\* Timestep (\d+):\s+t=([\d.e+-]+) years, dt=([\d.e+-]+) years", log)
 cells = re.findall(r"Number of active cells: ([\d,]+)", log)
 dofs = re.findall(r"Number of degrees of freedom: ([\d,]+)", log)
@@ -211,14 +218,13 @@ if len(steps) > 2:   # rough: wall time per step x steps needed at the recent ti
     res["est_total_h"] = round(s / len(steps) * start_ma * 1e6 / float(np.median([float(x[2]) for x in steps[1:]])) / 3600, 1)
 # keep the dynamic topography nearest each 5 Myr mark (and the last step)
 tt = {int(k): float(t) for k, t, _ in steps}
-keep = {max(tt, key=lambda k: -abs(tt[k] - m)) for m in np.arange(0, (max(tt.values()) if tt else 0) + 1, DT_OUT_YR)} | ({max(tt)} if tt else set())
+keep = ({max(tt, key=lambda k: -abs(tt[k] - m)) for m in np.arange(0, max(tt.values()) + 1, DT_OUT_YR)} | {max(tt)}) if tt else set()
 with zipfile.ZipFile(f"results/{TAG}_dyntopo.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for k in sorted(keep):
         f = f"{OUT}/dynamic_topography_top.{k:05d}"
         if os.path.exists(f):
             z.write(f, f"dynamic_topography_top.{k:05d}_t{tt[k] / 1e6:.2f}Myr")
 shutil.copy(f"{D}/out.txt", f"results/{TAG}_out.txt")
-shutil.copy(f"{D}/global.prm", f"results/{TAG}.prm")
 for f in ("statistics", "log.txt"):
     if os.path.exists(f"{OUT}/{f}"):
         shutil.copy(f"{OUT}/{f}", f"results/{TAG}_{f}")
