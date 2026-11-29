@@ -10,7 +10,9 @@ check it first (benchmark cases), then the transform fault gets the strength mea
     1400 C, n = 3.05, E = 540 kJ/mol; viscosity 1e19..1e24 Pa s;
   - Drucker-Prager plasticity tau = C + mu P, mu 0.3 -> 0 and C 44 -> 4.4 MPa over plastic strain 0..0.8 (ZZL reference);
   - the old plate pushed leftwards at 1.6 cm/yr inside a 10 km x 13 km block at x 300..310 km, depth 7..20 km, which
-    does not yield (ZZL Fig. 2), with ASPECT's prescribed_velocity cookbook plugin.
+    does not yield (ZZL Fig. 2), with ASPECT's prescribed_velocity cookbook plugin. The block moves with the plate
+    (x range shifted by -V_PUSH t), as ZZL's pushed part is "in the right plate" and still pushes at 3.4 Myr (ZZL Fig. 3f);
+    a block fixed in space fills with the weak contact after ~1.9 Myr and the push stops (E-1129-02).
 Transform fault (SI_TF):
   none   - as strong as the plates (ZZL Table 2);
   strain - ZZL's transition zone (x 177..183 km, depth 3..52 km) fully weakened: initial plastic strain
@@ -182,9 +184,9 @@ set Pressure normalization = no
 set Prescribe internal velocities = true
 subsection Prescribed velocities
   subsection Indicator function
-    set Variable names = x,y
-    set Function constants = H={Y_KM * 1e3:g}
-    set Function expression = if(x>={PUSH_X[0] * 1e3:g} && x<={PUSH_X[1] * 1e3:g} && H-y>={PUSH_Z[0] * 1e3:g} && H-y<={PUSH_Z[1] * 1e3:g}, 1, 0); 0
+    set Variable names = x,y,t
+    set Function constants = H={Y_KM * 1e3:g}, V={V_PUSH:g}
+    set Function expression = if(x+V*t>={PUSH_X[0] * 1e3:g} && x+V*t<={PUSH_X[1] * 1e3:g} && H-y>={PUSH_Z[0] * 1e3:g} && H-y<={PUSH_Z[1] * 1e3:g}, 1, 0); 0
   end
   subsection Velocity function
     set Variable names = x,y,t
