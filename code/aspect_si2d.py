@@ -64,6 +64,7 @@ TZ_STRAIN = 0.8                               # ZZL W7 maximum = end of the weak
 HG_WIDTH_KM, HG_DEPTH_KM = 7.0, 16.0          # Hall & Gurnis 2005 fault zone
 T_SURF, T_POT, GRAD = 273.0, 1573.0, 0.5      # K, K, K/km: ZZL (1628 K at 110 km)
 KAPPA = 1e-6                                  # m2/s, Turcotte & Schubert half-space cooling
+KAPPA_T0 = float(os.environ.get("SI_KAPPA_T0", KAPPA))   # initial geotherm only; 3.07e-7 = plate bases of ZZL Fig. 2 (code check, PARAM_AUDIT 11.19)
 RHO_C, RHO_M, ALPHA = 2800.0, 3200.0, 3e-5    # ZZL Table 1
 CP = 1250.0                        # J/kg/K, technical: with the diffusivity given it only sets k = kappa rho cp
 ETA0, EDOT0, N_CR, E_CR, T0 = 5e19, 1e-15, 3.05, 540e3, 1673.15     # ZZL Table 1
@@ -114,7 +115,7 @@ def run(cmd, cwd="/tmp", timeout=None):
 def geotherm(d_km, age_myr):
     """half-space cooling towards the adiabat T_POT + GRAD z (K) on depths d_km"""
     t_ad = T_POT + GRAD * d_km
-    return T_SURF + (t_ad - T_SURF) * erf(d_km * 1e3 / (2 * math.sqrt(KAPPA * age_myr * MYR)))
+    return T_SURF + (t_ad - T_SURF) * erf(d_km * 1e3 / (2 * math.sqrt(KAPPA_T0 * age_myr * MYR)))
 
 
 def lith_km(age_myr):
