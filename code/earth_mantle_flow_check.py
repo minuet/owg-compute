@@ -8,8 +8,9 @@ alone and compared with the model's motions, both without net rotation:
   - global correlation of the velocity fields (LBR98: 0.7-0.9 for the Cenozoic)
   - the scale that matches the speeds (gives the upper-mantle viscosity; LBR98: 4-6 x 10^20 Pa s)
   - per plate (>= 1 % of the surface): direction cosine and RMS speed, separately for continental (> 50 %) plates
-Usage: .venv/bin/python planet-history-sim/tools/earth_mantle_flow_check.py [times_Ma comma-separated] [n_points]   (Kaggle: HC)
+Usage: .venv/bin/python planet-history-sim/tectonics/earth_mantle_flow_check.py [times_Ma comma-separated] [n_points]   (Kaggle: HC)
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, json, math, time
 import numpy as np
 import pygplates
@@ -131,7 +132,7 @@ def main():
     rot = pygplates.RotationModel(str(ROTATION))
     topo = [pygplates.FeatureCollection(str(MODEL / "Topologies" / f)) for f in TOPOLOGY_FILES]
     conts = pygplates.FeatureCollection(str(MODEL / "Continents/continents.gpml"))
-    ages = np.load(HERE / "results/earth_age_series.npz")
+    ages = np.load(res("tectonics") / "earth_age_series.npz")
     g_age = fibonacci_xyz(int(round(60000 * (R / 6000.0) ** 2)))
     S = slablets(rot, topo, min(times) + mf.STEP_MYR, max(times) + mf.HISTORY_MYR, ages, cKDTree(g_age))
     print(f"slablets: {len(S)} ({time.time() - t0:.0f}s)", flush=True)
@@ -238,7 +239,7 @@ def main():
                            "pred_median_max": [round(float(np.median([x for x, _ in L])), 2), round(max(x for x, _ in L), 2)],
                            "obs_median_max": [round(float(np.median([y for _, y in L])), 2), round(max(y for _, y in L), 2)]}
         out[model] = o
-    (HERE / ("results/earth_mantle_flow_check" + (f"_keel{mf.KEEL_K:g}" if mf.KEEL_K != 1.0 else "") + (f"_sink{mf.SINK_LM:g}" if mf.SINK_LM else "") + ".json")).write_text(json.dumps(out, indent=1))
+    (res("tectonics") / ("earth_mantle_flow_check" + (f"_keel{mf.KEEL_K:g}" if mf.KEEL_K != 1.0 else "") + (f"_sink{mf.SINK_LM:g}" if mf.SINK_LM else "") + ".json")).write_text(json.dumps(out, indent=1))
     print(json.dumps({k: v for k, v in out.items() if k != "rows"}, indent=1), flush=True)
 
 

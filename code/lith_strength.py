@@ -7,8 +7,9 @@ lithosphere (where the conductive geotherm meets the mantle adiabat). Two textbo
 "jelly sandwich" (dry olivine, Hirth & Kohlstedt 2003) and "creme brulee" (the mantle carries no strength, Jackson 2002).
 Geotherm: steady conduction with crustal heat production decaying with depth (Turcotte & Schubert 4.8; Lachenbruch
 1970), reduced heat flow q_m = 0.6 q_s (Pollack & Chapman 1977).
-Usage: .venv/bin/python tools/lith_strength.py   (prints the strength against surface heat flow)
+Usage: .venv/bin/python tectonics/lith_strength.py   (prints the strength against surface heat flow)
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import math
 import json
 import numpy as np
@@ -84,7 +85,7 @@ if __name__ == "__main__":
         a, b = strength(q, True), strength(q, False)
         out["rows"].append({"q_s": q, "T_moho_C": round(tm), "jelly": round(a / 1e12, 2), "creme": round(b / 1e12, 2)})
         print(f"{q:5.0f} | {tm:5.0f} | {a / 1e12:6.2f} | {b / 1e12:6.2f}")
-    (HERE / "results/lith_strength.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / "lith_strength.json").write_text(json.dumps(out, indent=1))
 
 
 RHO_MAGMA = 2750.0               # kg/m3 (Bialas, Buck & Qin 2010, table 1)

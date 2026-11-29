@@ -1,11 +1,11 @@
 """E-1119-16/-17, Kaggle: the authors' own Earth example ListEx1 (9 models of Earth5-049, their inferred tractions, 4 Shells
 iterations each, the exact command recorded in its Models.txt) run on a copy of Earth5R.feg whose faults inside PB2002
-plates are healed (tools/shells_feg_heal.py), so that only plate-boundary faults remain, as a generated planet's grid
+plates are healed (tectonics/shells_feg_heal.py), so that only plate-boundary faults remain, as a generated planet's grid
 would have. Everything else is the authors' input, unchanged; the unhealed run reproduced their table exactly
-(tools/results/kaggle/shellset_earth/).
+(results/tectonics/kaggle/shellset_earth/).
 SHELLS_FEG_MODE chooses the grid:
   heal (default): Earth5R.feg with the faults inside plates healed (E-1119-16)
-  gen: a grid generated from the PB2002 boundaries alone (tools/shells_grid.py, E-1119-17); its nodal data are 0, so
+  gen: a grid generated from the PB2002 boundaries alone (tectonics/shells_grid.py, E-1119-17); its nodal data are 0, so
        OrbData must fill them: ListInput.in gets a third variable tSurf = 273 K for every model, which is the value of
        iEarth5-049.in, changes nothing, and makes ShellSet run OrbData (MOD_ShellSet.f90, OrbDataCheck)
   orbdata: the authors' Earth5R.feg with the same tSurf entry, i.e. its nodal data recomputed by ShellSet's OrbData from

@@ -1,4 +1,5 @@
 """Continental rift mode after Buck 1991 (JGR 96:20161, "Modes of continental lithospheric extension"), re-implemented
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 from the paper's text, tables 1-3 and appendix A (PARAM_AUDIT 11.12, E-1121-11).
 A uniform lithosphere is stretched in pure shear over a zone of width XE at velocity difference ux until the strain is
 STRAIN. One-dimensional heat transport at the rift centre (eq. 1: conduction, vertical advection v = -edot z, crustal
@@ -8,7 +9,7 @@ crustal thickness at the centre. The force needed to keep extending changes by
   dFcb  crustal buoyancy, g drho* h dh (eq. 12), dh = crust at x = XL/2 minus crust at the centre
   dFtb  thermal buoyancy, -g int rho alpha dT z dz (eq. 11)
 dF > 0: wide rift; dF < 0: narrow rift, or core complex when lower crustal flow cuts dFcb below CC_FRAC of its no-flow value.
-Usage: .venv/bin/python tools/rift_buck.py   (reproduction checks against the paper, then its table 4 cases)"""
+Usage: .venv/bin/python tectonics/rift_buck.py   (reproduction checks against the paper, then its table 4 cases)"""
 import json
 import math
 import numpy as np
@@ -184,5 +185,5 @@ if __name__ == "__main__":
                 modes.add(r["mode"] if r else "none")
         rows.append({"case": name, "observed": obs, "predicted": sorted(modes)})
     out["table4"] = rows
-    (HERE / "results/rift_buck.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / "rift_buck.json").write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))

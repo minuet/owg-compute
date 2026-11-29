@@ -1,7 +1,8 @@
 """3D globe preview page (rotatable, climate-coloured) for generated planets, for the user to judge the look (RULES.md B9b).
 
-Usage: .venv/bin/python planet-history-sim/tools/planet_preview.py <out.html> seed [seed ...]
+Usage: .venv/bin/python planet-history-sim/surface/planet_preview.py <out.html> seed [seed ...]
 Uses the fine replay if present (islands visible), else the coarse run. Template: preview_template.html."""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, os, re, sys, base64, io, numpy as np
 sys.path.insert(0, ".")
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
@@ -11,6 +12,7 @@ from scipy.sparse.csgraph import connected_components
 from planet_screen import screen, to_grid, R_PLANET, LAT
 from climate_rough import climate_grid
 from plate_checks import HERE
+from pathlib import Path
 COL = np.array([[22,110,60],[196,180,90],[226,196,140],[170,190,110],[80,150,80],[60,105,95],[150,160,140],[245,248,252],[200,200,210]], float)/255
 W, H = 2048, 1024
 lat = np.radians(90 - (np.arange(H) + 0.5) * 180 / H); lon = np.radians(-180 + (np.arange(W) + 0.5) * 360 / W)
@@ -20,7 +22,7 @@ def b64(arr, **kw):
     buf = io.BytesIO(); plt.imsave(buf, arr, format="jpeg", pil_kwargs={"quality": 88}, **kw); return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 items = []
 for rank, s in enumerate([int(a) for a in sys.argv[2:]], 1):
-    src = HERE / f"results/planet_m1_seed{s}"
+    src = res("tectonics") / f"planet_m1_seed{s}"
     fine = (src / "fine/terrain_fine.npz").exists()
     r = screen(s)
     t = np.load(src / "terrain.npz")
@@ -114,7 +116,7 @@ for rank, s in enumerate([int(a) for a in sys.argv[2:]], 1):
         islands=int(np.sum((areas >= 1000) & (areas < 0.01 * tot))), tex=b64(img),
         bump=b64(np.clip(np.where(land, 0.25 + elev / 5000 * 0.75, 0.25 * (1 + elev / 7000)), 0, 1), cmap="gray", vmin=0, vmax=1)))
     print(s, "fine" if fine else "coarse", "landmasses", [round(b*100) for b in big], "islands", items[-1]["islands"])
-page = open(HERE / "preview_template.html").read()
+page = open(Path(__file__).resolve().parent / "preview_template.html").read()
 page = re.sub(r"const P = \[.*?\];\n", lambda m: "const P = " + json.dumps(items) + ";\n", page, count=1, flags=re.S)
 page = page.replace("<title>候选星球地球仪</title>", "<title>新星球预览</title>").replace("<h1>候选星球地球仪</h1>", "<h1>新星球预览</h1>")
 page = re.sub(r'<p class="sub">12 颗候选，按离目标的远近排序。', '<p class="sub">按新方法生成的预览，还没做科学检查和筛选，先看样子。', page)

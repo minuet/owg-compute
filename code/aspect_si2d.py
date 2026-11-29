@@ -19,13 +19,15 @@ Transform fault (SI_TF):
            0.8 (ZZL W7 had random strain up to 0.8; W5 with up to 0.24 already gives the same polarity);
   <MPa>  - Hall & Gurnis 2005: a 7 km wide, 16 km deep fault zone of constant yield strength (MPa), their best-fitting
            depth-averaged strengths of Pacific fracture zones being 1..10 MPa, around 4.
-Output: point values of the two crusts on a grid around the fault every 0.25 Myr (tools/diag/si2d_eval.py gives the
+Output: point values of the two crusts on a grid around the fault every 0.25 Myr (tectonics/diag/si2d_eval.py gives the
 polarity), statistics, visualization every 0.5 Myr.
-Env: SI_AY, SI_AO (Myr), SI_TF, SI_SCHEME (ASPECT nonlinear solver scheme), SI_NEWTON_SWITCH, SI_DAMPER, SI_NOYIELD, SI_CELL_KM
+SI_STICKY=1 (code check only): ZZL's 10 km sticky water (1000 kg/m3, 1e19 Pa s) on top instead of the free surface, the
+box 10 km higher, the top free-slip; the sea floor stays at y = 110 km, so every depth below is unchanged.
+Env: SI_AY, SI_AO (Myr), SI_TF, SI_STICKY, SI_KAPPA_T0, SI_SCHEME (ASPECT nonlinear solver scheme), SI_NEWTON_SWITCH, SI_DAMPER, SI_NOYIELD, SI_CELL_KM
 (solver tests), SI_NL_TOL, SI_NL_MAX (tolerance test), SI_RESTART_URL (checkpoint to resume, e.g. one from a TPU run,
 put on the compute repo as a release asset), SI_NP (MPI processes, default 4), ASPECT_END_MYR, ASPECT_WALL_H, ASPECT_SMOKE, ASPECT_INPUTS_ONLY,
 ASPECT_RESTART, ASPECT_BUILD (all: build and run; only: build and stop; skip: use the build of an earlier call, as
-tools/si2d_batch.py does to run several cases at once on one large machine).
+tectonics/si2d_batch.py does to run several cases at once on one large machine).
 Output: results/<tag>_{run.json,out.txt,statistics,point_values.txt,log.txt,restart.zip,viz.zip}
 All numbers: PARAM_AUDIT 11.19."""
 import glob, json, math, os, re, shutil, signal, subprocess, sys, threading, time, zipfile
@@ -41,20 +43,24 @@ WALL_H = float(os.environ.get("ASPECT_WALL_H", "5.3"))
 KILL_GRACE_S = 600                 # technical: hard stop this long after WALL_H, so packing and upload fit (PARAM_AUDIT 11.17)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 SMOKE_WALL_H = 0.1                 # technical: each smoke piece stops after 6 min (as aspect_rift2d.py)
-TAG = f"si2d_ay{AY:g}_ao{AO:g}_tf{TF}"
+STICKY = os.environ.get("SI_STICKY") == "1"
+TAG = f"si2d_ay{AY:g}_ao{AO:g}_tf{TF}" + ("_sw" if STICKY else "")
 SCHEME = os.environ.get("SI_SCHEME", "single Advection, iterated defect correction Stokes")   # as aspect_rift2d.py; Newton test (PARAM_AUDIT 11.20)
 NEWTON_SWITCH = os.environ.get("SI_NEWTON_SWITCH")   # solver test: Picard until this residual, then Newton (PARAM_AUDIT 11.20)
 NOYIELD = os.environ.get("SI_NOYIELD", "")          # grid diagnosis: "plates" = plate rocks never yield, "all" = nothing yields (E-1127-06)
 DAMPER = os.environ.get("SI_DAMPER")                 # solver test: plastic damper viscosity, Pa s (PARAM_AUDIT 11.20)
 NP = int(os.environ.get("SI_NP", "4"))            # technical: the 4 cores of a GitHub/Kaggle CPU machine (PARAM_AUDIT 11.20)
 BUILD = os.environ.get("ASPECT_BUILD", "all")
-ENV_KEYS = ("SI_AY", "SI_AO", "SI_TF", "SI_SCHEME", "SI_NEWTON_SWITCH", "SI_DAMPER", "SI_NOYIELD", "SI_CELL_KM", "SI_NL_TOL", "SI_NL_MAX", "SI_PV_YR", "SI_RESTART_URL", "SI_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ASPECT_DEALII_PPA")
+ENV_KEYS = ("SI_AY", "SI_AO", "SI_TF", "SI_STICKY", "SI_KAPPA_T0", "SI_SCHEME", "SI_NEWTON_SWITCH", "SI_DAMPER", "SI_NOYIELD", "SI_CELL_KM", "SI_NL_TOL", "SI_NL_MAX", "SI_PV_YR", "SI_RESTART_URL", "SI_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ASPECT_DEALII_PPA")
 DEALII_PPA = ("ginggs/deal.ii-9.6.0-backports", "00CEAEC50DDF6D60DA86B6017271D93D1C37B77C")   # ASPECT_DEALII_PPA=1: deal.II 9.6 on Ubuntu 24.04, to resume TPU checkpoints (9.6.2) on Kaggle CPU (9.5.1) (PARAM_AUDIT 11.19)
 
 MYR = 3.15576e13                   # s (Julian year, ASPECT's year_in_seconds)
 R_GAS = 8.31                       # ZZL Table 1
 X_KM, Y_KM, CELL_KM = 360.0, 110.0, 1.0       # ZZL: 360 x 120 km with 10 km sticky water, 1 km grid
 CELL_KM = float(os.environ.get("SI_CELL_KM", CELL_KM))   # solver test: coarser grid (PARAM_AUDIT 11.20)
+WATER_KM, RHO_W = 10.0, 1000.0                # ZZL sticky water (SI_STICKY, PARAM_AUDIT 11.19)
+KAPPA_W = 1e-3                                # m2/s, technical: keeps the sea floor near 273 K under the water (PARAM_AUDIT 11.19)
+TOP_KM = WATER_KM if STICKY else 0.0          # water above the sea floor, km
 X_TF, X_END = 180.0, 330.0                    # ZZL Fig. 2: plate contact, right end of the old plate
 CRUST_KM = 7.0                                # ZZL
 PUSH_X, PUSH_Z = (300.0, 310.0), (7.0, 20.0)  # ZZL Fig. 2 (read off the figure)
@@ -89,7 +95,7 @@ KILL_SETTLE_S = 3                # technical: wait after the hard stop before co
 PLUGIN = "/tmp/aspect-plugin/libprescribed_velocity.so"
 
 os.makedirs("results", exist_ok=True)
-res = {"script": "aspect_si2d.py", "age_young_myr": AY, "age_old_myr": AO, "tf": TF, "end_myr": END_MYR,
+res = {"script": "aspect_si2d.py", "age_young_myr": AY, "age_old_myr": AO, "tf": TF, "sticky_water": STICKY, "end_myr": END_MYR,
        "smoke": SMOKE, "env": {k: os.environ[k] for k in ENV_KEYS if k in os.environ}}
 
 
@@ -126,11 +132,11 @@ def lith_km(age_myr):
 
 
 def write_temperature():
-    x = np.arange(0.0, X_KM + 1e-9, CELL_KM); d = np.arange(0.0, Y_KM + 1e-9, CELL_KM)
+    x = np.arange(0.0, X_KM + 1e-9, CELL_KM); d = np.arange(-TOP_KM, Y_KM + 1e-9, CELL_KM)
     with open(f"{D}/si2d_T.txt", "w") as f:
         f.write(f"# POINTS: {len(x)} {len(d)}\n# x y T\n")
         for dd in d[::-1]:                          # ascending y = Y - depth
-            ty, to = geotherm(dd, AY), geotherm(dd, AO)
+            ty, to = (geotherm(dd, AY), geotherm(dd, AO)) if dd >= 0 else (T_SURF, T_SURF)   # water at the surface temperature
             for xx in x:
                 f.write(f"{xx * 1e3:.0f} {(Y_KM - dd) * 1e3:.0f} {ty if xx < X_TF else to:.3f}\n")
 
@@ -147,23 +153,25 @@ def prm(end_yr, wall_h, resume):
     c0 = C0 / math.cos(math.radians(phi0))
     tf_c = float(TF) * 1e6 if TF not in ("none", "strain") else C_MIN
     #            background  strain  crust_y  crust_o  tf_c   tf_m   push     contact
-    rho = (RHO_M, RHO_M, RHO_C, RHO_C, RHO_C, RHO_M, RHO_M, RHO_M)
-    phi = (phi0, phi0, phi0, phi0, 0.0, 0.0, 0.0, 0.0)
-    coh = (c0, c0, c0, c0, tf_c, tf_c, C_RIGID, C_MIN)
+    rho = (RHO_M, RHO_M, RHO_C, RHO_C, RHO_C, RHO_M, RHO_M, RHO_M) + ((RHO_W,) if STICKY else ())   # + water
+    phi = (phi0, phi0, phi0, phi0, 0.0, 0.0, 0.0, 0.0) + ((0.0,) if STICKY else ())
+    coh = (c0, c0, c0, c0, tf_c, tf_c, C_RIGID, C_MIN) + ((C_RIGID,) if STICKY else ())   # water never yields
     if NOYIELD in ("plates", "all"):                     # grid diagnosis: yield cap as in the push block
         n = 4 if NOYIELD == "plates" else 8
         phi, coh = (0.0,) * n + phi[n:], (C_RIGID,) * n + coh[n:]
-    cw = (C_MIN / c0,) * 4 + (1.0,) * 4             # weakening only for the plate rocks
-    fw = (0.0,) * 4 + (1.0,) * 4
+    nw = 5 if STICKY else 4
+    cw = (C_MIN / c0,) * 4 + (1.0,) * nw             # weakening only for the plate rocks
+    fw = (0.0,) * 4 + (1.0,) * nw
+    k8 = lambda v, w: lst((v,) * 8 + (w,)) if STICKY else f"{v:g}"   # water: linear creep at ETA_MIN, no expansion
     lst = lambda v: ", ".join(f"{a:.6g}" for a in v)
     hgx = (X_TF - HG_WIDTH_KM / 2, X_TF + HG_WIDTH_KM / 2)
-    in_tf = (f"x>={hgx[0] * 1e3:g} && x<={hgx[1] * 1e3:g} && d<={HG_DEPTH_KM * 1e3:g}"
+    in_tf = (f"d>=0 && x>={hgx[0] * 1e3:g} && x<={hgx[1] * 1e3:g} && d<={HG_DEPTH_KM * 1e3:g}"
              if TF not in ("none", "strain") else "0")
     strain = (f"if(x>={TZ_X[0] * 1e3:g} && x<={TZ_X[1] * 1e3:g} && d>={TZ_Z[0] * 1e3:g} && d<={TZ_Z[1] * 1e3:g}, "
               f"{TZ_STRAIN:g}, 0)"
               if TF == "strain" else "0")
-    contact = f"x>={X_END * 1e3:g}"
-    crust = f"d<{CRUST_KM * 1e3:g} && ({in_tf})==0 && ({contact})==0"   # muparser has no "!"
+    contact = f"x>={X_END * 1e3:g} && d>=0"
+    crust = f"d>=0 && d<{CRUST_KM * 1e3:g} && ({in_tf})==0 && ({contact})==0"   # muparser has no "!"
     push = (f"x>={PUSH_X[0] * 1e3:g} && x<={PUSH_X[1] * 1e3:g} && d>={PUSH_Z[0] * 1e3:g} && "
             f"d<={PUSH_Z[1] * 1e3:g}")
     pts = ";".join(f"{x * 1e3:g},{(Y_KM - z) * 1e3:g}" for z in np.arange(PV_Z[0], PV_Z[1] + 1e-9, PV_Z[2])
@@ -181,7 +189,7 @@ set Max nonlinear iterations = {NL_MAX}
 set CFL number = {CFL}
 set Maximum time step = {DT_MAX_YR:g}
 set Output directory = output
-set Pressure normalization = no
+set Pressure normalization = {'surface' if STICKY else 'no'}
 set Prescribe internal velocities = true
 subsection Prescribed velocities
   subsection Indicator function
@@ -201,9 +209,9 @@ subsection Geometry model
   set Model name = box
   subsection Box
     set X repetitions = {int(X_KM / CELL_KM)}
-    set Y repetitions = {int(Y_KM / CELL_KM)}
+    set Y repetitions = {int((Y_KM + TOP_KM) / CELL_KM)}
     set X extent = {X_KM * 1e3:g}
-    set Y extent = {Y_KM * 1e3:g}
+    set Y extent = {(Y_KM + TOP_KM) * 1e3:g}
   end
 end
 subsection Mesh refinement
@@ -224,18 +232,18 @@ subsection Solver parameters
 {f"    set Nonlinear Newton solver switch tolerance = {NEWTON_SWITCH}{chr(10)}    set Max pre-Newton nonlinear iterations = {NL_MAX}" if NEWTON_SWITCH else ""}
   end
 end
-subsection Mesh deformation
+{"" if STICKY else """subsection Mesh deformation
   set Mesh deformation boundary indicators = top: free surface
   subsection Free surface
     set Surface velocity projection = vertical
   end
 end
-subsection Boundary velocity model
-  set Tangential velocity boundary indicators = left, right, bottom
+"""}subsection Boundary velocity model
+  set Tangential velocity boundary indicators = left, right, bottom{", top" if STICKY else ""}
 end
 subsection Compositional fields
-  set Number of fields = 7
-  set Names of fields = plastic_strain, crust_y, crust_o, tf_c, tf_m, push, contact
+  set Number of fields = {8 if STICKY else 7}
+  set Names of fields = plastic_strain, crust_y, crust_o, tf_c, tf_m, push, contact{", water" if STICKY else ""}
 end
 subsection Initial composition model
   set Model name = function
@@ -245,7 +253,7 @@ subsection Initial composition model
     set Function expression = {';'.join(e.replace('d', '(H-y)') for e in (
         strain, f'if({crust} && x<{X_TF * 1e3:g}, 1, 0)', f'if({crust} && x>={X_TF * 1e3:g}, 1, 0)',
         f'if(({in_tf}) && d<{CRUST_KM * 1e3:g}, 1, 0)', f'if(({in_tf}) && d>={CRUST_KM * 1e3:g}, 1, 0)',
-        f'if({push}, 1, 0)', f'if({contact}, 1, 0)'))}
+        f'if({push}, 1, 0)', f'if({contact}, 1, 0)') + ((f'if(d<0, 1, 0)',) if STICKY else ()))}
   end
 end
 subsection Initial temperature model
@@ -272,16 +280,16 @@ subsection Material model
     set Reference strain rate = {EDOT0:g}
     set Minimum viscosity = {ETA_MIN:g}
     set Maximum viscosity = {ETA_MAX:g}
-    set Thermal diffusivities = {KAPPA:g}
+    set Thermal diffusivities = {k8(KAPPA, KAPPA_W)}
     set Heat capacities = {CP:g}
     set Densities = {lst(rho)}
-    set Thermal expansivities = {ALPHA:g}
+    set Thermal expansivities = {k8(ALPHA, 0.0)}
     set Viscosity averaging scheme = harmonic
     set Use adiabatic pressure in plasticity = true   # ZZL eq. 2: yield stress C + mu rho g z (PARAM_AUDIT 11.20)
     set Viscous flow law = dislocation
-    set Prefactors for dislocation creep = {creep_prefactor():.6g}
-    set Stress exponents for dislocation creep = {N_CR:g}
-    set Activation energies for dislocation creep = {E_CR:g}
+    set Prefactors for dislocation creep = {k8(creep_prefactor(), 0.5 / ETA_MIN)}
+    set Stress exponents for dislocation creep = {k8(N_CR, 1.0)}
+    set Activation energies for dislocation creep = {k8(E_CR, 0.0)}
     set Activation volumes for dislocation creep = 0
     set Angles of internal friction = {lst(phi)}
     set Cohesions = {lst(coh)}

@@ -8,8 +8,9 @@ Earth model's seafloor age grids from 250 Ma; then every 10 Myr from 200 Ma to n
 plate ids (resolved topologies), continental crust (continent polygons reconstructed), seafloor age (nearest age-grid
 value), motions (stage rotations t+1 -> t, mantle frame), and check_state with Earth's radius.
 Output: results/earth_grid_checks.json (per step + p10-p90 bands of the A8 and other quantities).
-Usage: .venv/bin/python planet-history-sim/tools/earth_grid_checks.py [grid_spacing_deg] [max_time_Ma]   (runs on Kaggle: heavy)
+Usage: .venv/bin/python planet-history-sim/tectonics/earth_grid_checks.py [grid_spacing_deg] [max_time_Ma]   (runs on Kaggle: heavy)
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, glob, json, logging, math, re, shutil
 from pathlib import Path
 import numpy as np
@@ -46,7 +47,7 @@ def main():
         topo.add(pygplates.FeatureCollection(str(MODEL / "Topologies" / f)))
     model = gplately.PlateReconstruction(rot, topo)
     conts = pygplates.FeatureCollection(str(MODEL / "Continents/continents.gpml"))
-    out_dir = HERE / "seafloor_age_earth_series"
+    out_dir = res("tectonics") / "seafloor_age_earth_series"
     grid = gplately.SeafloorGrid(model, gplately.PlotTopologies(model, continents=conts), max_time=max_time, min_time=0,
                                  ridge_time_step=1, save_directory=str(out_dir), file_collection="earth",
                                  grid_spacing=spacing, refinement_levels=5)
@@ -61,7 +62,7 @@ def main():
     nc = {t: f for t, f in nc.items() if Path(f).exists()}
     if not nc:
         print("no age grid found; files present:", sorted(str(p) for p in out_dir.rglob("*.nc"))[:10], flush=True)
-    keep = HERE / "results/earth_age_grids"; keep.mkdir(parents=True, exist_ok=True)
+    keep = res("tectonics") / "earth_age_grids"; keep.mkdir(parents=True, exist_ok=True)
     times = [t for t in range(200, -1, -10) if t < max_time]
     for t in times:
         if float(t) in nc:
@@ -93,11 +94,11 @@ def main():
         print(t, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in row.items()}, flush=True)
     vals = lambda k: [r[k] for r in rows if isinstance(r[k], (int, float)) and np.isfinite(r[k])]
     band = {k: [round(float(np.percentile(vals(k), 10)), 3), round(float(np.percentile(vals(k), 90)), 3)] for k in KEYS if vals(k)}
-    (HERE / "results/earth_grid_checks.json").write_text(json.dumps(
+    (res("tectonics") / "earth_grid_checks.json").write_text(json.dumps(
         {"source": "Müller et al. 2022 + GPlately SeafloorGrid ages, planet_checks.check_state on the planet-size grid, 200-0 Ma every 10 Myr",
          "band_p10_p90": band, "steps": rows}, indent=1))
     print("bands:", band, flush=True)
-    np.savez_compressed(HERE / "results/earth_age_series.npz", **ages)   # sampled ages, kept so the slow step need not be redone
+    np.savez_compressed(res("tectonics") / "earth_age_series.npz", **ages)   # sampled ages, kept so the slow step need not be redone
 
 
 if __name__ == "__main__":

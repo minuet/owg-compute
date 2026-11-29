@@ -14,6 +14,7 @@ so the relation carries over to our planet.
 Oceans: GDH1 (Stein & Stein 1992) + GlobSed sediment loading (Straume et al. 2019); trenches deepened near
 convergent boundaries. Sea level: the level that leaves 80% of the surface under water (A20, B3).
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, os, math
 import numpy as np
 from fastkd import cKDTree
@@ -22,7 +23,7 @@ from ocean_depth_check import gdh1, sediment_thickness, sediment_shallowing
 from plate_checks import HERE
 from plate_engine import xyz_to_latlon
 
-CURVE = json.loads((HERE / "results/crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
+CURVE = json.loads((res("surface") / "crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
 CURVE_T = np.array([c[0] for c in CURVE], float)
 CURVE_E = np.array([c[1] for c in CURVE], float)
 OROGEN_TAU_MYR = 150.0
@@ -33,7 +34,7 @@ def orogen_excess_now(ex, age):
     return np.where(age < t_fast, ex * np.exp(-age / 40.0), np.minimum(ex, 8.0) * np.exp(-np.maximum(age - t_fast, 0) / OROGEN_TAU_MYR))
 
 
-RESID = json.loads((HERE / "results/crust_residual_quantiles.json").read_text())
+RESID = json.loads((res("surface") / "crust_residual_quantiles.json").read_text())
 
 
 def continental_residual(th_km, u):
@@ -55,15 +56,15 @@ def elevation_from_thickness(th_km):
     return np.interp(th_km, CURVE_T, CURVE_E)
 
 
-MARGIN = json.loads((HERE / "results/earth_margin_stats.json").read_text())
-ISLAND = json.loads((HERE / "results/earth_island_stats.json").read_text())
+MARGIN = json.loads((res("surface") / "earth_margin_stats.json").read_text())
+ISLAND = json.loads((res("surface") / "earth_island_stats.json").read_text())
 
 
 def margin_profile(d_km, cls):
     """Crustal thickness vs distance inland from the continent-ocean boundary, Earth's measured median and spread
     (IQR/1.35) for class cls ("passive_craton", "passive_noncraton", "active"): CRUST1.0 with the same definitions as
     here (continental crust >= 15 km, distance to the nearest thinner-crust cell, active = < 400 km behind a 0 Ma
-    trench; tools/earth_margin_stats.py)."""
+    trench; surface/earth_margin_stats.py)."""
     b, rows = MARGIN["bins_km"], MARGIN[cls]
     d = [(a + z) / 2 for a, z, r in zip(b[:-1], b[1:], rows) if r]
     med = np.interp(d_km, d, [r["thickness_median_km"] for r in rows if r])

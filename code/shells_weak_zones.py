@@ -6,7 +6,7 @@ Strain rate of a triangle: the horizontal strain-rate tensor of the linear veloc
 triangle's plane; its size is the largest principal rate by absolute value. The weak set is the fastest triangles that
 together cover the area of the reference zones: on Earth the 13 PB2002 orogens (Bird 2003), the observed extent of
 diffuse plate-boundary deformation; the strain-rate level reached there is the threshold to carry to a planet.
-Usage: .venv/bin/python -I tools/shells_weak_zones.py <vEarth_*.22> <run Earth5R.feg> <PB2002_orogens.dig> <out.npz>"""
+Usage: .venv/bin/python -I tectonics/shells_weak_zones.py <vEarth_*.22> <run Earth5R.feg> <PB2002_orogens.dig> <out.npz>"""
 import sys, json
 import numpy as np
 import shells_grid as sg

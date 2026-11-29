@@ -7,8 +7,9 @@ Inputs: results/earth_check_results.json (plate_checks.py 10 1000); results/eart
 the planet's own check algorithm run on the Earth model, so the A8 trench band is measured the same way as the planet -
 2026-10-31: GPlately's trench tool on labelled trenches gave 62% retreating for today's Earth, the planet algorithm 77%). Output: results/earth_reference.json, read by planet_checks.verdict.
 
-Usage: .venv/bin/python planet-history-sim/tools/earth_reference.py
+Usage: .venv/bin/python planet-history-sim/tectonics/earth_reference.py
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json
 import numpy as np
 from plate_checks import HERE
@@ -18,8 +19,8 @@ q = lambda a: [round(float(np.nanpercentile(a, 10)), 3), round(float(np.nanperce
 
 
 def main():
-    pc = [r for r in json.loads((HERE / "results/earth_check_results.json").read_text()) if r["time"] <= T_MAX]
-    eg = json.loads((HERE / "results/earth_grid_checks.json").read_text())["steps"]
+    pc = [r for r in json.loads((res("tectonics") / "earth_check_results.json").read_text()) if r["time"] <= T_MAX]
+    eg = json.loads((res("tectonics") / "earth_grid_checks.json").read_text())["steps"]
     big = lambda r, f: [p["rms_cm_yr"] for p in r["plates"] if p["area_frac"] >= 0.01 and f(p["cont_frac"])]
     oce = lambda c: c < 0.25            # Zahirovic et al. 2015 classes
     con = lambda c: c > 0.5
@@ -37,7 +38,7 @@ def main():
         "trench_retreat_frac": q([r["trench_retreat_frac"] for r in eg]),
         "trench_fast_advance_frac": q([r["trench_fast_advance_frac"] for r in eg]),
     }
-    (HERE / "results/earth_reference.json").write_text(json.dumps(ref, indent=1, ensure_ascii=False))
+    (res("tectonics") / "earth_reference.json").write_text(json.dumps(ref, indent=1, ensure_ascii=False))
     print(json.dumps(ref, indent=1, ensure_ascii=False))
 
 

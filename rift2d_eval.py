@@ -1,4 +1,4 @@
-"""Verdicts of the 2D rift runs of tools/aspect_rift2d.py (PARAM_AUDIT 11.17, criteria fixed before running): a run
+"""Verdicts of the 2D rift runs of tectonics/aspect_rift2d.py (PARAM_AUDIT 11.17, criteria fixed before running): a run
 rifts at the first time its opening velocity (maximum velocity on the right boundary) exceeds V_FAST, and has failed if
 it reaches T_END without; otherwise it is undecided and chain.py continues it. Per structure, the 2D force F20 that
 rifts in T_TARGET is interpolated in log time between the two runs around T_TARGET, and compared with the 1D critical
@@ -8,7 +8,7 @@ Usage: python -I rift2d_eval.py <results dir> [<results dir> ...]"""
 import glob, json, math, os, re, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..")]       # brune_m1_eval here, shells_rheology in tools/
+sys.path[:0] = [HERE, os.path.join(HERE, "..")]       # brune_m1_eval here, shells_rheology in tectonics/
 from brune_m1_eval import V_FAST, T_FAIL as T_END      # 10 mm/yr; 30 Myr, as in the M1 reproduction (PARAM_AUDIT 11.15)
 
 T_TARGET = 20.0                    # Myr, force that rifts in 20 Myr (E-1121-18; Brune et al. 2016 Ext. Data Fig. 7)

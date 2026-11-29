@@ -7,7 +7,8 @@ the published rotations (crust that did not exist then is left out). On a grid o
   - distance of the crust to its edge (to the nearest non-crust cell): distribution, and the same shares for a round cap
     of equal area; "roughness" = crust within 200 km of the edge / that share for the round cap (size-free)
 Seeds given on the command line: the same numbers for those planets' starting supercontinents (replay_record.npz).
-Output: results/earth_pangea_stats.json.  Usage: .venv/bin/python planet-history-sim/tools/earth_pangea_stats.py [seed ...]"""
+Output: results/earth_pangea_stats.json.  Usage: .venv/bin/python planet-history-sim/tectonics/earth_pangea_stats.py [seed ...]"""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, sys
 import numpy as np
 from scipy.spatial import cKDTree
@@ -77,9 +78,9 @@ def main():
                                  f"  roughness {s['roughness_200km']:.2f}  median {s['median_dist_km']:.0f} km (cap {s['median_dist_cap_km']:.0f})")
     show("Pangea 200", pg); show("Earth 0 Ma", today)
     for s in sys.argv[1:]:
-        r = np.load(HERE / f"results/planet_m1_seed{s}/replay_record.npz")
+        r = np.load(res("tectonics") / f"planet_m1_seed{s}/replay_record.npz")
         st = shape_stats(r["grid"], r["cont0"], 6000.0); out[f"planet_{s}"] = st; show(f"planet {s}", st)
-    (HERE / "results/earth_pangea_stats.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / "earth_pangea_stats.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

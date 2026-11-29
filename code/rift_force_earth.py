@@ -18,7 +18,8 @@ Expected on Earth, written before the run: the East African rift (extending at 2
 have F above min(Fc, dike force); the cratons (stable for > 1 Gyr) far below Fc in every direction; the slow rifts of
 cold or old lithosphere (Rhine, Rio Grande: < 1 mm/yr; Baikal 4 mm/yr for 30 Myr) near or below Fc. India serves as the
 sign check (N-S compression from the Himalayan collision: tauMat N-S must be negative).
-Usage: .venv/bin/python -I tools/rift_force_earth.py <results dir of the run>   (writes results/rift_force_earth.json)"""
+Usage: .venv/bin/python -I tectonics/rift_force_earth.py <results dir of the run>   (writes results/rift_force_earth.json)"""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import glob, json, math, os, sys, zipfile
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -112,7 +113,7 @@ def main(d):
     out = {"edot_crit": EDOT_CRIT, "r_avg_km": R_AVG_KM, "rows": rows,
            "sign_check_india_NS_TN": round(ind[0] / 1e12, 2),
            "global_tauMat_median_TN": [round(float(np.median(tau[:, i])) / 1e12, 3) for i in range(3)]}
-    (HERE / "results/rift_force_earth.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / "rift_force_earth.json").write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 
 

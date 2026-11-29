@@ -1,7 +1,8 @@
 """Checks that use GPlately's published tools (RULES.md A4 cross-check, A8 trench migration).
 
-Usage: .venv/bin/python planet-history-sim/tools/plate_checks_gplately.py [step_myr] [max_age]
+Usage: .venv/bin/python planet-history-sim/tectonics/plate_checks_gplately.py [step_myr] [max_age]
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, sys, logging
 from pathlib import Path
 import numpy as np
@@ -48,7 +49,7 @@ def main():
         print(f"{t:5d} Ma  trench orth median {median:+.2f} mean {r['trench_vorth_mean_cm_yr']:+.2f} cm/yr  "
               f"|v| {r['trench_abs_mean_cm_yr']:.2f} retreat {r['trench_retreat_frac']*100:.0f}% fast-adv {r['trench_fast_advance_frac']*100:.0f}% within ±2: {within2*100:.0f}%  crust prod/dest {prod:.2f}/{dest:.2f} km2/yr", flush=True)
     name = "earth_check_results_gplately.json" if max_age >= 1000 else f"earth_check_results_gplately_0_{max_age}.json"
-    (HERE / "results" / name).write_text(json.dumps(out))
+    (res("tectonics") / name).write_text(json.dumps(out))
 
 
 if __name__ == "__main__":

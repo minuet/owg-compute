@@ -4,9 +4,10 @@ For every planet that passed all A/C checks: terrain -> 1 degree grid -> rough c
 longitude spread. Earth values come from the same estimator on Earth (habitable ~71%, desert ~13%, cold ~16%).
 Migration (B7) needs straits of 100-200 km, below the coarse grid: checked after the fine replay.
 
-Usage: .venv/bin/python planet-history-sim/tools/planet_screen.py [seed ...]   (default: all seeds of round $ROUND (v2) whose log says ALL CHECKS PASS)
+Usage: .venv/bin/python planet-history-sim/surface/planet_screen.py [seed ...]   (default: all seeds of round $ROUND (v2) whose log says ALL CHECKS PASS)
 Results are merged into results/screen_climate.json; each seed gets strict pass / within tolerance / fail and a score (0 = on target).
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import glob, json, os, re, sys
 import numpy as np
 from scipy.spatial import cKDTree
@@ -36,7 +37,7 @@ RIFT_FLANK_KM = 150
 
 
 def screen(seed, path=None):
-    src = path or HERE / f"results/planet_m1_seed{seed}"
+    src = path or res("tectonics") / f"planet_m1_seed{seed}"
     t = np.load(src / "terrain.npz")
     st = np.load(src / "state.npz")
     elev = to_grid(t["grid"], t["elev"])
@@ -83,7 +84,7 @@ def screen(seed, path=None):
     # B4, B4b, B5 as ranges (lo, hi) with a tolerance: half of the same estimator's error on Earth for that quantity
     # (|model - real| in results/earth_biome_shares.json, RULES.md B4c). Strict pass = inside the range; "near" = inside
     # range +- tolerance (the rough estimator cannot tell these apart; the 3-D climate model decides later, step 11).
-    E = json.loads((HERE / "results/earth_biome_shares.json").read_text())
+    E = json.loads((res("surface") / "earth_biome_shares.json").read_text())
     M, Rl = np.array(E["earth_model"]), np.array(E["earth_real"])
     HAB = [0, 1, 3, 4, 5]
     tol = TOL_FRAC * np.abs(M - Rl)
@@ -128,7 +129,7 @@ def screen(seed, path=None):
 def main():
     seeds = [int(a) for a in sys.argv[1:]]
     if not seeds:                                    # every seed of the round (env ROUND, default v2) whose log says ALL CHECKS PASS
-        for f in glob.glob(str(HERE / f"results/{os.environ.get('ROUND', 'v2')}/batch_*.log")):
+        for f in glob.glob(str(res("tectonics") / f"{os.environ.get('ROUND', 'v2')}/batch_*.log")):
             if "ALL CHECKS PASS" in open(f).read():
                 seeds.append(int(re.search(r"batch_(\d+)\.log", f).group(1)))
     seeds = sorted(set(seeds))
@@ -143,7 +144,7 @@ def main():
     print("candidates (within tolerance), best first:",
           " ".join(f"{r['seed']}{'R' if r['rift_start'] else ''}" for r in sorted(out, key=lambda r: r["score"]) if r["within_tolerance"]))
     # merge into the existing file so screening one seed does not drop the others
-    path = HERE / "results/screen_climate.json"
+    path = res("surface") / "screen_climate.json"
     old = {r["seed"]: r for r in json.loads(path.read_text())} if path.exists() else {}
     old.update({r["seed"]: r for r in out})
     path.write_text(json.dumps([old[k] for k in sorted(old)], indent=1))

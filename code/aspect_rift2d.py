@@ -1,10 +1,10 @@
 """GitHub Actions: 2D constant-force rift run in ASPECT v3.0.0 with the thin-shell model's own rheology, to find the
 2D force that breaks a lithosphere of given structure in 20 Myr and compare it with the 1D critical force of the rift
-criterion (tools/shells_rheology.py at the critical strain rate; E-1121-18: the 1D force is 12-34 % too high and the
+criterion (tectonics/shells_rheology.py at the critical strain rate; E-1121-18: the 1D force is 12-34 % too high and the
 bias depends on the structure, so it is measured here structure by structure).
-The set-up is that of tools/aspect_brune.py, which reproduced Brune et al. 2016 M1 (E-1121-26): 500 km wide box, 2 km
+The set-up is that of tectonics/aspect_brune.py, which reproduced Brune et al. 2016 M1 (E-1121-26): 500 km wide box, 2 km
 cells, free surface, left side free slip, right side a rigid plate end pulled with the force F (plugin
-tools/aspect_force_controlled.cc), bottom inflow v H / L, 1350 C-isotherm seed (here the base of the lithosphere,
+tectonics/aspect_force_controlled.cc), bottom inflow v H / L, 1350 C-isotherm seed (here the base of the lithosphere,
 raised 10 km in a 20 km wide triangle), friction softening to 0.1 of the initial friction coefficient over plastic
 strain 0..1 (Brune M1). Changed from M1 so that strength and force come from one rheology (PARAM_AUDIT 11.17):
   - crust and mantle lithosphere: Bird's Earth5 thin-shell creep, differential stress A (2 edot)^(1/3) exp((B + C z)/T),
@@ -17,7 +17,7 @@ strain 0..1 (Brune M1). Changed from M1 so that strength and force come from one
   - below the lithosphere: 1473 K, wet olivine as in M1 (the thin-shell model has no asthenosphere); box depth is the
     base of the lithosphere plus 30 km, as in M1 (120 + 30 km).
 Segments: as aspect_brune.py (checkpoint at ASPECT_WALL_H, restart.zip in the code folder resumes; chain.yml continues
-until tools/diag/rift2d_eval.py has a verdict).
+until tectonics/diag/rift2d_eval.py has a verdict).
 Env: R2D_Q (mW/m2), R2D_ZC, R2D_ZM (km), R2D_F (TN/m), ASPECT_END_MYR, ASPECT_WALL_H, ASPECT_SMOKE, ASPECT_INPUTS_ONLY,
 ASPECT_RESTART (restart file, default restart.zip).
 Output: results/<tag>_{run.json,out.txt,statistics,log.txt,restart.zip,viz.zip}"""
@@ -28,7 +28,7 @@ from scipy.sparse.linalg import spsolve
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "diag")]       # in the cloud the diag modules sit next to this file (pack.sh)
 import shells_rheology as sr
-from brune_m1_eval import V_FAST                         # 10 mm/yr, the verdict of tools/diag/rift2d_eval.py
+from brune_m1_eval import V_FAST                         # 10 mm/yr, the verdict of tectonics/diag/rift2d_eval.py
 
 A = "/tmp/aspect"; B = "/tmp/aspect-build"; D = os.environ.get("ASPECT_DIR", "/tmp/run"); OUT = f"{D}/output"
 Q = float(os.environ.get("R2D_Q", "54"))                 # mW/m2

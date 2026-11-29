@@ -4,6 +4,7 @@ Reference: closed (endorheic) basins drain about 20% of the land outside Antarct
 al. 2018, HydroSHEDS-based); the large ones are the Caspian-Aral-central Asian basins, the Sahara and Arabia, the
 Tibetan plateau interior, the Great Basin, the Altiplano, Lake Eyre (Australia), the Kalahari and Lake Chad.
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import math, os, time
 import numpy as np
 from pathlib import Path
@@ -12,7 +13,7 @@ from climate_rough import climate_grid
 from hydro import hydrology
 
 E = Path(__file__).resolve().parent.parent / "reference/earth"
-OUT = Path(__file__).resolve().parent / "results/hydro_earth"
+OUT = res("surface") / "hydro_earth"
 OUT.mkdir(parents=True, exist_ok=True)
 raw = np.fromfile(E / "topography/ETOPO5.DAT", dtype=">i2").reshape(2160, 4320).astype(float)
 raw = np.roll(raw, 2160, axis=1)                                # start at 180W

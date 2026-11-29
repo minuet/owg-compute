@@ -1,13 +1,13 @@
 """GitHub Actions: reference model M1 of Brune et al. 2016 (Nature 536:201; Methods, Extended Data Table 1 and Fig. 7)
 in ASPECT v3.0.0, to test whether our 2D set-up reproduces their constant-force rift evolution before it is used to
-calibrate the 1D criterion of tools/diag/brune_force_time.py (E-1121-18).
+calibrate the 1D criterion of tectonics/diag/brune_force_time.py (E-1121-18).
 Set-up (Methods): 500 x 150 km box, 2 km cells; 25 km wet-quartzite upper crust, 10 km wet-anorthite lower crust,
 dry-olivine mantle lithosphere to 120 km, wet-olivine asthenosphere; diffusion + dislocation creep, Drucker-Prager
 plasticity with friction softening 0.5 -> 0.05 over plastic strain 0..1; free surface; steady initial geotherm 0 C at the
 surface, 1350 C below the lithosphere, with the 1350 C isotherm raised 10 km in a 20 km wide triangle at the centre.
 Force: left side free slip (symmetry plane), right side a rigid plate end: one horizontal velocity at all depths
 (vertical free), rescaled every step so that the force in excess of lithostatic stays at F (plugin
-tools/aspect_force_controlled.cc); bottom inflow v H / L upward with free tangential slip, balancing the outflow, as in
+tectonics/aspect_force_controlled.cc); bottom inflow v H / L upward with free tangential slip, balancing the outflow, as in
 the ASPECT continental_extension cookbook (in place of their Winkler foundation). An open bottom with the lithostatic
 pressure and a fixed left side (brune-9d) let the box rock about the left wall, growing until the run failed at 2.79 Myr
 (E-1121-25). A uniform tension on the right side instead (smoke runs 1-5) pulled the weak base of the

@@ -1,4 +1,4 @@
-/* ASPECT v3.0.0 boundary velocity plugin "force controlled" for tools/aspect_brune.py (Brune et al. 2016 M1).
+/* ASPECT v3.0.0 boundary velocity plugin "force controlled" for tectonics/aspect_brune.py (Brune et al. 2016 M1).
    The boundary moves as a rigid plate end: the horizontal velocity v is the same at every depth (the plate is pulled
    as a whole and the stress in each layer follows from its strength at the common strain rate, as in Kusznir & Park
    1987, ref. 11 of Brune et al. 2016). Brune et al. keep the boundary force constant and let v follow; here, at the

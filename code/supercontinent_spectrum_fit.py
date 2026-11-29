@@ -10,7 +10,8 @@ priority flood). The wave amplitudes per frequency band are found by iterating A
 over the band's degrees, averaged over N_REAL realisations, at Pangea's crust share (35.2%), until the indicator spectrum
 matches Pangea's within TOL. The fitted amplitudes are a property of the random field and are used at the planet's own
 crust share. Output: results/supercontinent_spectrum_fit.json.
-Usage (Kaggle, ~1 h): .venv/bin/python planet-history-sim/tools/supercontinent_spectrum_fit.py"""
+Usage (Kaggle, ~1 h): .venv/bin/python planet-history-sim/tectonics/supercontinent_spectrum_fit.py"""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, heapq, time
 import numpy as np
 from scipy.special import spherical_jn
@@ -87,8 +88,8 @@ def band_kernel(lmax):
 
 def main():
     t0 = time.time()
-    target = np.array(json.loads((HERE / "results/earth_pangea_spectrum.json").read_text())["pangea_200Ma"]["C_l"])
-    frac = json.loads((HERE / "results/earth_pangea_spectrum.json").read_text())["pangea_200Ma"]["crust_frac"]
+    target = np.array(json.loads((res("tectonics") / "earth_pangea_spectrum.json").read_text())["pangea_200Ma"]["C_l"])
+    frac = json.loads((res("tectonics") / "earth_pangea_spectrum.json").read_text())["pangea_200Ma"]["crust_frac"]
     g = fibonacci_xyz(N); nb = cKDTree(g).query(g, k=7)[1][:, 1:]
     Y, deg = ylm_matrix(g, LMAX)
     print(f"harmonics {Y.shape} ({time.time() - t0:.0f}s)", flush=True)
@@ -131,7 +132,7 @@ def main():
     out = {"source": "fit of plane-wave band amplitudes to Pangea's crust-indicator spectrum (earth_pangea_spectrum.json)",
            "F_BANDS": F_BANDS.tolist(), "WAVES_PER_BAND": WAVES_PER_BAND, "crust_frac_fit": frac,
            "amp2": amp2.tolist(), "converged": worst < 1.0, "L_EDGES": L_EDGES, "tol_per_bin": tol_b.tolist(), "history": hist, "target_C_l": target.tolist()}
-    (HERE / "results/supercontinent_spectrum_fit.json").write_text(json.dumps(out))
+    (res("tectonics") / "supercontinent_spectrum_fit.json").write_text(json.dumps(out))
     print("saved", flush=True)
 
 

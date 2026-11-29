@@ -6,11 +6,11 @@ Usage: python chain.py <unpacked results dir> <run title> <run id> [dry|smoke]
 Continues only when it is not a smoke run, every ASPECT piece exited 0 (stopped at the end time or at the wall clock
 with a checkpoint, or killed after it with the half-hourly checkpoint;
 a crash is never continued), the segment limit is not reached, and the verdict is open:
-  - tools/aspect_brune.py (M1): tools/diag/brune_m1_eval.py says UNDECIDED; at most one continuation (title without
+  - tectonics/aspect_brune.py (M1): tectonics/diag/brune_m1_eval.py says UNDECIDED; at most one continuation (title without
     "-s2"); new end time T_PAPER * TOL for 9.0 and 8.6 TN/m, T_FAIL for 8.0 (PARAM_AUDIT 11.15);
-  - tools/aspect_rift2d.py: tools/diag/rift2d_eval.py says UNDECIDED; segments up to MAX_SEGMENTS; same variables
+  - tectonics/aspect_rift2d.py: tectonics/diag/rift2d_eval.py says UNDECIDED; segments up to MAX_SEGMENTS; same variables
     and end time as the run (PARAM_AUDIT 11.17);
-  - tools/aspect_si2d.py: tools/diag/si2d_eval.py says UNDECIDED and the end time is not reached; no segment limit
+  - tectonics/aspect_si2d.py: tectonics/diag/si2d_eval.py says UNDECIDED and the end time is not reached; no segment limit
     (the end time bounds it); same variables as the run (PARAM_AUDIT 11.20).
 The next segment is named <title without -sN>-s<N+1> and reads the checkpoint of this run (run.yml input
 restart_from)."""

@@ -2,7 +2,7 @@
 and Suez isthmuses cut so the continents are separate as in the drift story. A good method finds South America-Africa
 (the textbook fit) and does not find fits between continents that were never joined along those coasts.
 
-Usage: .venv/bin/python planet-history-sim/tools/fit_earth_check.py [match_km]
+Usage: .venv/bin/python planet-history-sim/surface/fit_earth_check.py [match_km]
 """
 import sys
 import numpy as np

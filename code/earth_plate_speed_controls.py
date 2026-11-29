@@ -15,8 +15,9 @@ Per plate and time: area, continental share, RMS speed, and the lengths of its o
    on log(speed + 0.1 cm/yr) for each k on a grid; k chosen by the smallest residual; the 0.1 only keeps log finite). Fitted on 200-100 Ma and tested on 100-0 Ma and the
    reverse (the coefficients must not depend on the period), then on all. Scores: correlation of predicted and real
    speed (log) for all plates and for continental (> 50%) plates.
-Usage: .venv/bin/python planet-history-sim/tools/earth_plate_speed_controls.py [step_Myr] [t_max]  ->  results/earth_plate_speed_controls.json
+Usage: .venv/bin/python planet-history-sim/tectonics/earth_plate_speed_controls.py [step_Myr] [t_max]  ->  results/earth_plate_speed_controls.json
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, json, time
 import numpy as np
 import pygplates
@@ -147,7 +148,7 @@ def main():
                                 "test_fit_old_on_young": score(f_old, young), "test_fit_young_on_old": score(f_young, old),
                                 "all_on_all": score(f_all, rows)}
     out["rows"] = rows
-    (HERE / "results/earth_plate_speed_controls.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / "earth_plate_speed_controls.json").write_text(json.dumps(out, indent=1))
     print(json.dumps({k: x for k, x in out.items() if k != "rows"}, indent=1), flush=True)
 
 

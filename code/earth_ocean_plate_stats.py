@@ -20,8 +20,9 @@ covering >= 1% of the surface are listed. On a grid of the planet's cell size, w
   - orthogonal convergence rate where ocean sinks (length-weighted quantiles)
   - Panthalassa at 190 Ma: where its large oceanic plates meet (triple junction cells) and the angle from there to the
     centre of the continental crust (Pangea)
-Usage: .venv/bin/python planet-history-sim/tools/earth_ocean_plate_stats.py  ->  results/earth_ocean_plate_stats.json
+Usage: .venv/bin/python planet-history-sim/tectonics/earth_ocean_plate_stats.py  ->  results/earth_ocean_plate_stats.json
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math
 import numpy as np
 import pygplates
@@ -214,7 +215,7 @@ def main():
     print("all steps: ridge full rate", out["ridge_full_rate_all_steps_q10_25_50_75_90"], "pole turn", out["ridge_pair_pole_turn_deg_per_10Myr_q25_50_75_90"],
           "rate ln-sd", out["ridge_pair_rate_change_lnsd_per_10Myr"], "n", len(turns), "pole dist", out["ridge_pole_dist_from_ridge_centre_deg_q10_25_50_75_90"],
           "convergence", out["convergence_orthogonal_cm_yr_q10_25_50_75_90"], "births", births, flush=True)
-    (HERE / "results/earth_ocean_plate_stats.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / "earth_ocean_plate_stats.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

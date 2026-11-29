@@ -5,8 +5,9 @@ Also counts ocean pockets enclosed by continental crust (RULES C2, 2026-10-31): 
 (Müller 2022 continents at 0 Ma) on the same grid, to tell numerical gaps from real basins. CLOSE_POCKETS=<cells>
 runs the engine's close_pockets(<cells>) every 2 Myr, as the planet generator does.
 
-Usage: .venv/bin/python planet-history-sim/tools/engine_earth_check.py [n_points] [start_ma]
+Usage: .venv/bin/python planet-history-sim/tectonics/engine_earth_check.py [n_points] [start_ma]
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import os
 import sys, json, time, logging
 import numpy as np
@@ -86,7 +87,7 @@ def main():
     # compare with GPlately's official present-day seafloor ages
     st = eng.grid_state()
     lat, lon = xyz_to_latlon(eng.grid)
-    ref = gplately.Raster(str(HERE / "results/earth_seafloor_age_0Ma.nc"))
+    ref = gplately.Raster(str(res("tectonics") / "earth_seafloor_age_0Ma.nc"))
     grid, glon, glat = np.asarray(ref.data, dtype=float), np.asarray(ref.lons), np.asarray(ref.lats)
     iy = np.clip(np.rint((lat - glat[0]) / (glat[1] - glat[0])).astype(int), 0, len(glat) - 1)
     ix = np.clip(np.rint((lon - glon[0]) / (glon[1] - glon[0])).astype(int), 0, len(glon) - 1)
@@ -116,7 +117,7 @@ def main():
     res["close_pockets_cells"] = close_n
     for k, v in res.items():
         print(f"{k:32s} {v:.3f}" if isinstance(v, float) else f"{k:32s} {v}")
-    (HERE / f"results/engine_earth_check{'_close' + str(close_n) if close_n else ''}.json").write_text(json.dumps({"summary": res, "log": eng.log}))
+    (res("tectonics") / f"engine_earth_check{'_close' + str(close_n) if close_n else ''}.json").write_text(json.dumps({"summary": res, "log": eng.log}))
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -127,7 +128,7 @@ def main():
         a_.set_title(title); fig.colorbar(sc, ax=a_)
     sc = ax[2].scatter(lon, lat, c=st["plate"] % 37, s=2, cmap="tab20"); ax[2].set_title("engine plate ids at 0 Ma")
     for a_ in ax: a_.set_xlim(-180, 180); a_.set_ylim(-90, 90)
-    fig.tight_layout(); fig.savefig(HERE / f"results/engine_earth_check{'_close' + str(close_n) if close_n else ''}.png", dpi=70)
+    fig.tight_layout(); fig.savefig(res("tectonics") / f"engine_earth_check{'_close' + str(close_n) if close_n else ''}.png", dpi=70)
 
 
 if __name__ == "__main__":

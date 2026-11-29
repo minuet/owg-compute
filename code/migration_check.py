@@ -6,9 +6,10 @@ Land pieces are joined when their nearest points are within the crossing distanc
 Checked at present sea level and at the glacial low stand (-120 m, RULES.md A22: migration happens through glacial
 cycles); B7 passes if a start passes at either sea level. Both results are reported.
 
-Usage: .venv/bin/python planet-history-sim/tools/migration_check.py <seed> [<start_lat> <start_lon>]
+Usage: .venv/bin/python planet-history-sim/surface/migration_check.py <seed> [<start_lat> <start_lon>]
 Without a start, every story start of the seed in results/screen_climate.json is tried and the best one is kept.
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, sys
 import numpy as np
 from scipy.spatial import cKDTree
@@ -48,7 +49,7 @@ def reach(xyz, land, start_xyz, crossing_km):
 
 
 def story_starts(seed):
-    for r in json.loads((HERE / "results/screen_climate.json").read_text()):
+    for r in json.loads((res("surface") / "screen_climate.json").read_text()):
         if r["seed"] == seed:
             return list(dict.fromkeys((float(a), float(b)) for _, a, b, _ in r["story_starts"]))
     sys.exit(f"seed {seed} is not in results/screen_climate.json: run planet_screen.py {seed} first, or give a start")
@@ -57,7 +58,7 @@ def story_starts(seed):
 def main():
     seed = int(sys.argv[1])
     starts = [(float(sys.argv[2]), float(sys.argv[3]))] if len(sys.argv) > 3 else story_starts(seed)
-    d = np.load(HERE / f"results/planet_m1_seed{seed}/fine/terrain_fine.npz")
+    d = np.load(res("tectonics") / f"planet_m1_seed{seed}/fine/terrain_fine.npz")
     xyz, elev = d["grid"].astype(float), d["elev"].astype(float)
     spacing = np.sqrt(4 * np.pi / len(xyz)) * R
     res = {s: {} for s in starts}
@@ -82,7 +83,7 @@ def main():
            "all_starts": [{"start": list(s), **{f"{sl:+.0f}": res[s][sl] for sl in SEA_LEVELS}} for s in starts]}
     print(f"best start {best}: B7", "PASS" if out["pass"] else "FAIL",
           "(needs >= 20% on foot/raft and >= 80% by coastal boat, at present or glacial sea level)")
-    (HERE / f"results/planet_m1_seed{seed}/fine/migration.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / f"planet_m1_seed{seed}/fine/migration.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Several tools/aspect_si2d.py cases at once on one large machine (Kaggle TPU v5e-8 host: 224 threads, 384 GB; the
+"""Several tectonics/aspect_si2d.py cases at once on one large machine (Kaggle TPU v5e-8 host: 224 threads, 384 GB; the
 TPU itself is not used): ASPECT is built once, then each case runs in its own folder with an equal share of the
 physical cores. A case resumes from <tag>_restart.zip when that file lies in the code folder (packed by the previous
 session, as for the Kaggle rift continuations).

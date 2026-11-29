@@ -8,6 +8,7 @@ Age-depth relations (depth below sea level, metres; t in Myr):
 Both are thermal subsidence of a cooling plate; they do not depend on gravity, so they carry over to our planet
 (RULES.md E9 note). Sediment, hotspot swells and plateaus are not in the formulas, which is part of the misfit.
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import numpy as np
 import logging
 from pathlib import Path
@@ -48,7 +49,7 @@ def etopo_sample(lat, lon):
 
 def main():
     import gplately
-    ref = gplately.Raster(str(HERE / "results/earth_seafloor_age_0Ma.nc"))
+    ref = gplately.Raster(str(res("tectonics") / "earth_seafloor_age_0Ma.nc"))
     age = np.asarray(ref.data, float)
     glon, glat = np.meshgrid(np.asarray(ref.lons), np.asarray(ref.lats))
     ok = np.isfinite(age)

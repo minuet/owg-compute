@@ -11,6 +11,7 @@ polygon it starts in (no re-assignment by topology, which hides overlaps by hand
 overriding plate), so continental particles overlap exactly where the reconstructed continents overlap.
 Usage: earth_cont_consumption.py [n_points, default 20000] [start Ma, default 450] [topology | static]
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, json, time
 import numpy as np
 import pygplates
@@ -54,7 +55,7 @@ def main():
             print(t - 1, rows[t - 1], f"({time.time() - t_start:.0f}s)", flush=True)
     out = {"n": n, "start_Ma": t0, "mode": mode, "continental_particles_start": c0,
            "particle_area_km2": eng.cell_area_km2, "by_Ma": rows}
-    (HERE / f"results/earth_cont_consumption_{mode}.json").write_text(json.dumps(out, indent=1))
+    (res("tectonics") / f"earth_cont_consumption_{mode}.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

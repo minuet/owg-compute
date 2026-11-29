@@ -6,7 +6,8 @@ distance inland = to the nearest cell with thinner crust (oceanic); active margi
 zone on its overriding side (Müller 2022 topologies via GPlately), otherwise passive. Residual = surface elevation
 minus the thickness-median curve (results/crust_elevation_curve.json).
 Output: results/earth_margin_stats.json.  Craton = inside the Müller 2022 craton polygons (Cratons/cratons.gpml).
-Usage: .venv/bin/python planet-history-sim/tools/earth_margin_stats.py"""
+Usage: .venv/bin/python planet-history-sim/surface/earth_margin_stats.py"""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json
 import numpy as np
 from scipy.spatial import cKDTree
@@ -34,7 +35,7 @@ def main():
     oce = th < 15
     km = lambda c: 2 * np.arcsin(np.clip(c / 2, 0, 1)) * 6371.0
     d_in = km(cKDTree(p[oce]).query(p)[0])
-    curve = json.loads((HERE / "results/crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
+    curve = json.loads((res("surface") / "crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
     resid = top - np.interp(th, [c[0] for c in curve], [c[1] for c in curve])
 
     model = gplately.PlateReconstruction(str(ROTATION), [str(MODEL / "Topologies" / f) for f in TOPOLOGY_FILES])
@@ -74,7 +75,7 @@ def main():
                 print(f"  {a:4d}-{z:4d} km  n {r['n']:5d}  thickness {r['thickness_median_km']:5.1f} km "
                       f"({r['thickness_p25_p75'][0]:.0f}-{r['thickness_p25_p75'][1]:.0f})  residual median {r['residual_median_m']:+5.0f} m  "
                       f"elev median {r['elev_median_m']:+5.0f} m")
-    (HERE / "results/earth_margin_stats.json").write_text(json.dumps(out, indent=1))
+    (res("surface") / "earth_margin_stats.json").write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

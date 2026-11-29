@@ -19,7 +19,7 @@ The warning/log WRITEs (ModelError, iUnitL) are not ported; the two diagnostics 
 Not ported: nothing in the computation. The heat-flow grid branch (heat flow exactly 0 in the input) is ported but needs
 the heat-flow grid (unit 4 in OrbData5; pass `heat_grid`), otherwise NotImplementedError is raised for such nodes.
 
-Usage: .venv/bin/python -I tools/orbdata_nodes.py <ShellSet INPUT dir>"""
+Usage: .venv/bin/python -I tectonics/orbdata_nodes.py <ShellSet INPUT dir>"""
 import os, sys, math, time
 import numpy as np
 

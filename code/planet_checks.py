@@ -3,6 +3,7 @@
 Velocities use our planet's radius. Positive trench speed = trench moving towards the overriding plate (advance),
 negative = rollback, the same convention as GPlately's tessellate_subduction_zones used for Earth.
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math
 from pathlib import Path
 import numpy as np
@@ -100,7 +101,7 @@ def verdict(res, history):
     """Pass/fail against RULES.md thresholds (Earth-derived; see RULES.md for sources)."""
     ok = {}
     # bands measured on the Earth plate model over the same phase (0-200 Ma after Pangea): earth_reference.py
-    E = json.loads((Path(__file__).parent / "results/earth_reference.json").read_text())
+    E = json.loads((res("tectonics") / "earth_reference.json").read_text())
     inb = lambda x, b: b[0] <= x <= b[1]
     band = lambda b: f"{b[0]:g}~{b[1]:g}"
     nrs = [h["net_rotation_deg_myr"] for h in history]

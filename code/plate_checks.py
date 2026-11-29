@@ -3,8 +3,9 @@
 Run on the published Earth model first: it should pass, which shows the checks are right,
 and its measured values fill in the "待定" thresholds. The same checks then run on our planet.
 
-Usage: .venv/bin/python planet-history-sim/tools/plate_checks.py [step_myr] [max_age]
+Usage: .venv/bin/python planet-history-sim/tectonics/plate_checks.py [step_myr] [max_age]
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, sys, time
 from pathlib import Path
 import pygplates
@@ -144,7 +145,7 @@ def main():
               f"ridge {r['ridge_km']:.0f} km  subd {r['subduction_km']:.0f} km  "
               f"prod/cons {r['crust_produced_km2_myr']/max(r['crust_consumed_km2_myr'],1):.2f}  "
               f"bad-transform {r['bad_transform_km']:.0f} km  ({time.time()-t0:.1f}s)", flush=True)
-    dest = HERE / "results/earth_check_results.json"
+    dest = res("tectonics") / "earth_check_results.json"
     dest.write_text(json.dumps(out))
     print("saved", dest)
 

@@ -28,7 +28,8 @@ Earth inputs (earth_boundaries): PB2002 boundaries (Bird 2003; title byte 3 "/" 
 the left-hand one, "\\" the reverse), step classes from PB2002_steps.dat. Not given by PB2002, and copied from the nearest
 fault of Earth5R.feg for the Earth test only: which way the non-subduction faults dip (thrusts of continental
 collision; ridges and rifts, whose two directions the authors use about equally); a planet takes them from its history.
-Usage: .venv/bin/python -I tools/shells_grid.py <ShellSet INPUT dir> <PB2002_steps.dat> <out dir>"""
+Usage: .venv/bin/python -I tectonics/shells_grid.py <ShellSet INPUT dir> <PB2002_steps.dat> <out dir>"""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import os, sys, math
 import numpy as np
 from scipy.spatial import ConvexHull, cKDTree
@@ -345,7 +346,7 @@ def heat_from_history(ocean_age_ma, cont_age_ma, groups):
     """node heat flow (W/m^2) from what a planet's history gives (E-1120-05): sea floor (age < AGE_MAX_MA, OrbData's own
     ocean test) by GDH1 of Stein & Stein 1992 at its age, as OrbData does for oceanic lithosphere and as the authors'
     Earth5R.feg has it (zero age: OrbData's upper limit qLim1); continental crust by the median measured heat flow of its
-    formation-age group (E-1110-07; nan = outside the craton polygons). groups: tools/results/earth_heatflow_by_age.json"""
+    formation-age group (E-1110-07; nan = outside the craton polygons). groups: results/tectonics/earth_heatflow_by_age.json"""
     import orbdata_nodes as od
     q = np.empty(len(ocean_age_ma))
     for i, (a, c) in enumerate(zip(ocean_age_ma, cont_age_ma)):
@@ -371,7 +372,7 @@ def earth_heat_rule(inp, lon, lat):
     for i in np.where(a >= od.AGE_MAX_MA)[0]:
         p = pygplates.PointOnSphere(lat[i], lon[i])
         c[i] = max([t for g, t in polys if g.is_point_in_polygon(p)], default=np.nan)
-    return heat_from_history(a, c, json.loads((HERE / "results/earth_heatflow_by_age.json").read_text()))
+    return heat_from_history(a, c, json.loads((res("tectonics") / "earth_heatflow_by_age.json").read_text()))
 
 
 def toward_higher(m, near, zfun):
@@ -499,7 +500,7 @@ def earth_grid(inp, steps_fn, out, refine=1.0, own_data=False, heat_rule=False, 
         lr = weak_orogens(P, tri, os.path.join(os.path.dirname(steps_fn), OROGENS), weak)
     if weak or fault_fric:
         write_lr(f"{inp}/iEarth5-049.in", f"{out}/LR_set.dat", OROGEN_CFRIC if weak else None, fault_fric)
-    write_feg(f"{out}/Earth5R.feg", "Generated from PB2002 boundaries (tools/shells_grid.py, E-1119-17)", P, tri, faults,
+    write_feg(f"{out}/Earth5R.feg", "Generated from PB2002 boundaries (tectonics/shells_grid.py, E-1119-17)", P, tri, faults,
               elev, heat, data, lr)
     # boundary conditions: footwall nodes in SHELLS' order; condition and plate-interior nodes from the authors' files
     import shells_feg_heal as fh

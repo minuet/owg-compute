@@ -1,8 +1,9 @@
 """Seafloor age check (RULES.md A11) with GPlately's SeafloorGrid (tracer-based seafloor age algorithm).
 
 Builds present-day seafloor ages from the plate model, then reports the age statistics.
-Usage: .venv/bin/python planet-history-sim/tools/seafloor_age_check.py [max_time] [grid_spacing_deg]
+Usage: .venv/bin/python planet-history-sim/tectonics/seafloor_age_check.py [max_time] [grid_spacing_deg]
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, logging, glob
 from pathlib import Path
 import numpy as np
@@ -24,7 +25,7 @@ def main():
     model = gplately.PlateReconstruction(rot, topo)
     continents = pygplates.FeatureCollection(str(MODEL / "Continents/continents.gpml"))
     gplot = gplately.PlotTopologies(model, continents=continents)
-    out_dir = HERE / "seafloor_age_earth"
+    out_dir = res("tectonics") / "seafloor_age_earth"
     grid = gplately.SeafloorGrid(model, gplot, max_time=max_time, min_time=0, ridge_time_step=1,
                                  save_directory=str(out_dir), file_collection="earth", grid_spacing=spacing,
                                  refinement_levels=5)

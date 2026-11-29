@@ -1,4 +1,5 @@
 """Ridge and trench length, mean opening rate and crust production of a generated planet (RULES.md C4)."""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, sys
 import numpy as np
 from scipy.spatial import cKDTree
@@ -8,7 +9,7 @@ R = 6000.0
 
 
 def ridge_stats(seed):
-    d = HERE / f"results/planet_m1_seed{seed}"
+    d = res("tectonics") / f"planet_m1_seed{seed}"
     st = np.load(d / "state.npz"); g, plate, cont, birth = st["grid"], st["plate"], st["cont"], st["birth"]
     W = {int(k): np.array(v) for k, v in json.load(open(d / "kinematics.json")).items()}
     sp = math_sp = np.sqrt(4 * np.pi / len(g)) * R

@@ -20,7 +20,7 @@ renumbers the nodes in the velocity boundary-condition files to match.
     dipping at most subDip = 19 degrees (MOD_SharedVars.f90), in increasing node order, and stops otherwise. The
     list is made again for the healed grid the same way; each listed node keeps the condition its original copy had,
     and the plate-interior conditions (type 5, Earth5R-type4AplusA.bcs) follow, renumbered
-Usage: .venv/bin/python -I tools/shells_feg_heal.py <ShellSet INPUT dir> <out dir>   (writes Earth5R.feg and both .bcs)"""
+Usage: .venv/bin/python -I tectonics/shells_feg_heal.py <ShellSet INPUT dir> <out dir>   (writes Earth5R.feg and both .bcs)"""
 import os, sys
 import numpy as np
 import pygplates

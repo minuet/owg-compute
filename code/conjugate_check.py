@@ -10,8 +10,9 @@ A pair counts as a visible fit when:
   - closing the ocean (best rotation of one margin onto the other) leaves an RMS misfit <= MAX_RMS_KM.
 Landmasses as in look_check (fine replay raster if present).
 
-Usage: .venv/bin/python planet-history-sim/tools/conjugate_check.py seed [seed ...]   (writes results/planet_m1_seed<N>/conjugates.json)
+Usage: .venv/bin/python planet-history-sim/surface/conjugate_check.py seed [seed ...]   (writes results/planet_m1_seed<N>/conjugates.json)
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, sys
 import numpy as np
 from scipy import ndimage
@@ -45,7 +46,7 @@ def close_fit(a, b):
 
 
 def check(seed):
-    src = HERE / f"results/planet_m1_seed{seed}"
+    src = res("tectonics") / f"planet_m1_seed{seed}"
     rec = np.load(src / "records.npz")
     grid = np.load(src / "terrain.npz")["grid"]
     f = src / "fine/terrain_fine.npz"

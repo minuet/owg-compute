@@ -1,7 +1,8 @@
 """Plate-drift movie page: continental crust over the last 200 Myr, coloured by plate, so the user can watch the continents
 split and drift (user 2026-10-29: "看不出这是板块漂移形成的"). Reads the coarse run's replay_record.npz (conts/maps per Myr).
 
-Usage: .venv/bin/python planet-history-sim/tools/planet_drift.py <out.html> seed [seed ...]"""
+Usage: .venv/bin/python planet-history-sim/tectonics/planet_drift.py <out.html> seed [seed ...]"""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import io, base64, json, sys, numpy as np
 sys.path.insert(0, ".")
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
@@ -16,7 +17,7 @@ PAL = np.array([[230, 170, 80], [120, 190, 90], [210, 110, 110], [150, 140, 220]
 SEA, PRESENT = np.array([22, 52, 92]) / 255, np.array([255, 255, 255]) / 255
 planets = []
 for s in [int(a) for a in sys.argv[2:]]:
-    src = HERE / f"results/planet_m1_seed{s}"
+    src = res("tectonics") / f"planet_m1_seed{s}"
     r = np.load(src / "replay_record.npz")
     idx = cKDTree(r["grid"]).query(G)[1]
     land_now = (np.load(src / "terrain.npz")["elev"] > 0)[cKDTree(np.load(src / "terrain.npz")["grid"]).query(G)[1]].reshape(H, W)

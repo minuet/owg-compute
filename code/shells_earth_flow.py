@@ -23,6 +23,7 @@ Convec's formula returns it exactly.
 
 Usage (Kaggle, via cloud/submit_tool.sh shells_earth_flow shells_earth_flow.py): needs Linux for HC and Intel oneAPI.
 Writes results/shells_earth_flow.json, results/hcflow_400km.dig and results/shells_runs.zip (Models.txt and logs)."""
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import glob, json, math, os, subprocess, sys, time, zipfile
 import numpy as np
 import pygplates
@@ -59,7 +60,7 @@ FREESLIP = os.environ.get("SHELLS_FREESLIP") == "1"   # diagnostic variant (E-11
 TRHMAX = 20.0e6                 # Pa, the authors' basal-traction limit after the first iteration (INPUT/UpVar.in)
 RUN_TIMEOUT_S = 5 * 3600        # technical: each of the 2 ShellSet runs stops after 5 h, so both fit Kaggle's 12 h
 S = "/tmp/ShellSet"
-RES = HERE / "results"
+RES = res("tectonics")
 LOG = None                      # step log, opened by main()
 
 
@@ -153,7 +154,7 @@ def hc_flow():
     t0 = time.time()
     rot = pygplates.RotationModel(str(ROTATION))
     topo = [pygplates.FeatureCollection(str(MODEL / "Topologies" / f)) for f in TOPOLOGY_FILES]
-    ages = np.load(HERE / "results/earth_age_series.npz")
+    ages = np.load(res("tectonics") / "earth_age_series.npz")
     g_age = fibonacci_xyz(int(round(60000 * (R / 6000.0) ** 2)))
     xyz = g_age                                                   # the check's default analysis grid
     S_ = slablets(rot, topo, mf.STEP_MYR, mf.HISTORY_MYR, ages, cKDTree(g_age))

@@ -5,8 +5,9 @@ the ridge stays on the 0° meridian (symmetric spreading) and the plates converg
 Exact answer: ocean at longitude lon (|lon| < omega*T) has age |lon| / omega; crust made = crust consumed.
 A small continent rides on plate 2 and must never be lost.
 
-Usage: .venv/bin/python planet-history-sim/tools/engine_analytic_test.py [n_points] [half_rate_cm_yr] [duration_myr]
+Usage: .venv/bin/python planet-history-sim/tectonics/engine_analytic_test.py [n_points] [half_rate_cm_yr] [duration_myr]
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import math, sys, json
 import numpy as np
 import pygplates
@@ -51,7 +52,7 @@ def main():
            "continental_cells_start_end": [cont0, int(eng.cont.sum())]}
     for k, v in res.items():
         print(f"{k:30s} {v:.2f}" if isinstance(v, float) else f"{k:30s} {v}")
-    (HERE / "results/engine_analytic_test.json").write_text(json.dumps(res))
+    (res("tectonics") / "engine_analytic_test.json").write_text(json.dumps(res))
 
 
 if __name__ == "__main__":

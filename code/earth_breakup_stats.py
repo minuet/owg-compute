@@ -3,8 +3,9 @@ relative opening speed at each conjugate margin, distance of the relative stage 
 stage pole turns from one 10 Myr stage to the next, and the absolute (mantle-frame) speed of Africa, the piece left over
 the upwelling. These measured values set the rule-based continental motions of the planet generator (PARAM_AUDIT.md).
 
-Usage: .venv/bin/python planet-history-sim/tools/earth_breakup_stats.py   -> results/earth_breakup_stats.json
+Usage: .venv/bin/python planet-history-sim/tectonics/earth_breakup_stats.py   -> results/earth_breakup_stats.json
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math
 import numpy as np
 import pygplates
@@ -85,7 +86,7 @@ def main():
         "africa_mantle_frame_speed_cm_yr": {"by_10_myr_from_0": afr, "median": q(afr, 50), "max": max(afr)},
     }
     print(json.dumps(out["summary"], indent=1))
-    (HERE / "results/earth_breakup_stats.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    (res("tectonics") / "earth_breakup_stats.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":

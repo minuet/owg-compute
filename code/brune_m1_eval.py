@@ -1,4 +1,4 @@
-"""Judge the M1 reproduction runs of tools/aspect_brune.py against the criteria fixed before running (PARAM_AUDIT 11.15,
+"""Judge the M1 reproduction runs of tectonics/aspect_brune.py against the criteria fixed before running (PARAM_AUDIT 11.15,
 E-1121-26): opening velocity (maximum velocity on the right boundary, ASPECT statistics) above V_FAST within
 [T_PAPER / TOL, T_PAPER * TOL] for 9.0 and 8.6 TN/m, never above V_FAST by T_FAIL for 8.0, and the order 9.0 < 8.6 < 8.0.
 Also prints, every Myr, the opening velocity, the largest surface velocity and the force the plugin measured, to check

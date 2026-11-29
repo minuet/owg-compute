@@ -1,4 +1,4 @@
-"""Polarity of a tools/aspect_si2d.py run from its point values: which plate's crust is carried down.
+"""Polarity of a tectonics/aspect_si2d.py run from its point values: which plate's crust is carried down.
 A crust is "subducted" once some of it (field > 0.5) sits at least D_SUB below the initial surface on the point grid;
 the verdict is the first output time at which exactly one of the two crusts is subducted (YOUNG or OLD), BOTH if the
 two reach it at the same output, UNDECIDED if neither does by the last output (PARAM_AUDIT 11.19).

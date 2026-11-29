@@ -9,8 +9,9 @@ A fit counts when, after rotation:
   - the rotated landmass overlaps the other by <= 3% of its area.
 Uses a 0.25 deg raster of the fine replay if present, else the coarse run (coast shapes then only at ~90 km).
 
-Usage: .venv/bin/python planet-history-sim/tools/fit_check.py seed [seed ...]   (writes results/planet_m1_seed<N>/fit.json)
+Usage: .venv/bin/python planet-history-sim/surface/fit_check.py seed [seed ...]   (writes results/planet_m1_seed<N>/fit.json)
 """
+from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, sys
 import numpy as np
 from scipy import ndimage
@@ -158,7 +159,7 @@ def fit_land(land, match_km, min_frac=0.01):
 
 
 def check(seed):
-    src = HERE / f"results/planet_m1_seed{seed}"
+    src = res("tectonics") / f"planet_m1_seed{seed}"
     f = src / "fine/terrain_fine.npz"
     fine = f.exists()
     d = np.load(f if fine else src / "terrain.npz")
