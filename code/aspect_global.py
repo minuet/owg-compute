@@ -9,8 +9,10 @@ boundary files (m/yr: with 'Use years in output' ASPECT divides the file values 
 ascii_data.cc:119; spherical unit vectors r, east, south).
 Output per run: statistics, log, the surface dynamic topography at the step nearest to every 5 Myr mark, checkpoint
 (restart.zip resumes a run in the next segment), timing. Smoke (ASPECT_SMOKE=1): a few steps only, for the cost per step.
-Mesh: surface of 6 x 4^LAT_REF cells extruded radially (Custom mesh subdivision = list of radial values): layers of
-TOP_DZ_KM down to TOP_DEPTH_KM (lithosphere, mantle/diag/boundary_layer_resolution.py), DEEP_N equal layers below.
+Mesh: coarse shell of 6 x 4^(LAT_REF - GLOBAL_REF) surface cells and two radial layers (top TOP_DZ_KM x 2^GLOBAL_REF,
+rest), then GLOBAL_REF global refinements: the geometric multigrid Stokes solver needs that level hierarchy (a mesh
+extruded at full resolution has 1 level and the solver stalled, run 46291941427). Result: TOP_DZ_KM layers in the top
+(lithosphere, mantle/diag/boundary_layer_resolution.py), 2^GLOBAL_REF equal layers below, ~290 km laterally.
 Env: ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_WALL_H (5.3), ASPECT_SMOKE, ASPECT_STEPS (smoke steps, 5), DELIVERY.
 Usage (cloud): python aspect_global.py
 """
@@ -20,8 +22,8 @@ import numpy as np
 A = "/tmp/aspect"; B = "/tmp/aspect-build"; D = os.environ.get("ASPECT_DIR", "/tmp/run"); OUT = f"{D}/output"
 LAT_REF = int(os.environ.get("ASPECT_LAT_REF", "5"))      # 6144 surface cells, ~290 km (as the speed test; PARAM_AUDIT 12.12)
 TOP_DZ_KM = float(os.environ.get("ASPECT_TOP_DZ_KM", "50"))  # layer thickness in the lithosphere (PARAM_AUDIT 12.12)
-TOP_DEPTH_KM = 300.0                      # thick continental lithosphere ~250 km plus margin (PARAM_AUDIT 12.12)
-DEEP_N = 9                                # layers below: ~288 km, about the lateral cell size (PARAM_AUDIT 12.12)
+GLOBAL_REF = 3                            # refinement levels for the multigrid solver (as the speed test; PARAM_AUDIT 12.12)
+TOP_DEPTH_KM = TOP_DZ_KM * 2 ** GLOBAL_REF   # 400 km: >= thick continental lithosphere ~250 km (PARAM_AUDIT 12.12)
 WALL_H = float(os.environ.get("ASPECT_WALL_H", "5.3"))
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 STEPS = int(os.environ.get("ASPECT_STEPS", "5"))
@@ -36,9 +38,8 @@ CHECKPOINT_S = 1800                       # technical: at most 30 min lost when 
 DT_OUT_YR = 5e6                           # keep dynamic topography every 5 Myr (delivery snapshot spacing)
 VIZ_YR = 5e7                              # technical: a picture every 50 Myr for checking
 os.makedirs("results", exist_ok=True)
-R_LIST = sorted([R_CMB + (R_TOP - TOP_DEPTH_KM * 1e3 - R_CMB) * i / DEEP_N for i in range(1, DEEP_N + 1)]
-                + [R_TOP - d * 1e3 for d in np.arange(TOP_DZ_KM, TOP_DEPTH_KM - 1e-6, TOP_DZ_KM)])
-res = {"lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": len(R_LIST) + 1, "smoke": SMOKE, "delivery": DELIVERY}
+R_LIST = [R_TOP - TOP_DEPTH_KM * 1e3]     # coarse radial split; refinement halves each layer GLOBAL_REF times
+res = {"lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": 2 ** (GLOBAL_REF + 1), "smoke": SMOKE, "delivery": DELIVERY}
 
 
 def run(cmd, cwd="/tmp", timeout=None):
@@ -97,7 +98,7 @@ subsection Geometry model
     set Outer radius = {R_TOP:.0f}
     set Custom mesh subdivision = list of radial values
     set List of radial values = {', '.join(f'{r:.0f}' for r in R_LIST)}
-    set Initial lateral refinement = {LAT_REF}
+    set Initial lateral refinement = {LAT_REF - GLOBAL_REF}
   end
 end
 subsection Boundary velocity model
@@ -161,7 +162,7 @@ subsection Compositional fields
   set Compositional field methods = prescribed field
 end
 subsection Mesh refinement
-  set Initial global refinement = 0
+  set Initial global refinement = {GLOBAL_REF}
   set Initial adaptive refinement = 0
   set Time steps between mesh refinement = 0
 end
