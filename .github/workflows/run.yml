@@ -36,7 +36,9 @@ jobs:
           T=$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$ID --jq .display_title)
           gh run download $ID -R $GITHUB_REPOSITORY -n "$T" -D /tmp/rs && unzip -oq "/tmp/rs/$T.zip" '*_restart.zip' -d /tmp/rs
           mv /tmp/rs/*_restart.zip code/restart.zip && ls -l code/restart.zip
-      - run: python runner.py
+      - run: |   # memory sampler (PARAM_AUDIT 11.20, memory diagnosis): every 60 s, time, total ASPECT RSS MB, nonlinear iterations so far
+          mkdir -p out; (while sleep 60; do echo "$(date +%s) $(ps -eo rss,comm | awk '/aspect/{s+=$1} END{printf "%.0f", s/1024}') $(grep -c 'Relative nonlinear' /tmp/run/output/log.txt 2>/dev/null)" >> out/mem.tsv; done) &
+          python runner.py
         timeout-minutes: ${{ fromJSON(inputs.step_min) }}   # technical: 350 minus about 2 min setup, 3 min rescue and upload, 5 spare
         env: {RUN_SCRIPT: "${{ inputs.script }}", RUN_ARGS: "${{ inputs.args }}", RUN_NAME: "${{ inputs.name }}"}
       - name: Rescue the checkpoint when the tool step was cut (cloud/github/rescue.py)
