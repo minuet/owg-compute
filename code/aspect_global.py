@@ -14,7 +14,7 @@ TOP_DZ_KM x 2^(GLOBAL_REF+1), two equal ones below; ASPECT 3.0.0 checks the 2nd 
 spherical_shell.cc:994, so a one-entry list aborts - run 46338934638), then GLOBAL_REF global refinements: the geometric multigrid Stokes solver needs that level hierarchy (a mesh
 extruded at full resolution has 1 level and the solver stalled, run 46291941427). Result: TOP_DZ_KM layers in the top
 (lithosphere, mantle/diag/boundary_layer_resolution.py), 2^GLOBAL_REF equal layers below, ~290 km laterally.
-Env: ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_WALL_H (5.3), ASPECT_SMOKE, ASPECT_STEPS (smoke steps, 5), DELIVERY.
+Env: ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_WALL_H (5.3), ASPECT_STOKES (unset = default solver | amg = block AMG), ASPECT_SMOKE, ASPECT_STEPS (smoke steps, 5), DELIVERY.
 Usage (cloud): python aspect_global.py
 """
 import glob, json, os, re, shutil, subprocess, time, zipfile
@@ -26,10 +26,11 @@ TOP_DZ_KM = float(os.environ.get("ASPECT_TOP_DZ_KM", "50"))  # layer thickness i
 GLOBAL_REF = 2                            # global refinements -> 3 multigrid levels (PARAM_AUDIT 12.12)
 TOP_DEPTH_KM = TOP_DZ_KM * 2 ** (GLOBAL_REF + 1)   # 400 km: >= thick continental lithosphere ~250 km (PARAM_AUDIT 12.12)
 WALL_H = float(os.environ.get("ASPECT_WALL_H", "5.3"))
+STOKES = {"amg": "block AMG"}.get(os.environ.get("ASPECT_STOKES", ""), "default solver")   # ASPECT 'Stokes solver type': default (= block GMG here) or block AMG (PARAM_AUDIT 12.12)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 STEPS = int(os.environ.get("ASPECT_STEPS", "5"))
 DELIVERY = os.environ.get("DELIVERY", "earth_standin")
-TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_smoke" if SMOKE else "")
+TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_amg" if "AMG" in STOKES else "") + ("_smoke" if SMOKE else "")
 R_CMB, R_TOP = 3481000.0, 6371000.0       # PREM core-mantle boundary and surface (cookbook steinberger)
 T_TOP, T_CMB = 273.0, 3773.0              # cookbook steinberger
 T_ADIABAT = 1613.0                        # cookbook steinberger: adiabatic surface temperature
@@ -41,7 +42,7 @@ VIZ_YR = 5e7                              # technical: a picture every 50 Myr fo
 os.makedirs("results", exist_ok=True)
 R_B = R_TOP - TOP_DEPTH_KM * 1e3
 R_LIST = [(R_CMB + R_B) / 2, R_B, R_TOP - TOP_DEPTH_KM * 5e2]   # coarse radial splits; refinement halves each layer GLOBAL_REF times
-res = {"lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": 4 * 2 ** GLOBAL_REF, "smoke": SMOKE, "delivery": DELIVERY}
+res = {"stokes": STOKES, "lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": 4 * 2 ** GLOBAL_REF, "smoke": SMOKE, "delivery": DELIVERY}
 
 
 def run(cmd, cwd="/tmp", timeout=None):
@@ -82,8 +83,7 @@ set Start time = 0
 set End time = {start_ma * 1e6:g}
 set Output directory = {OUT}
 set Adiabatic surface temperature = {T_ADIABAT}
-set Nonlinear solver scheme = iterated Advection and Stokes
-set Nonlinear solver tolerance = 1e-3
+set Nonlinear solver scheme = single Advection, single Stokes
 set Resume computation = auto
 subsection Termination criteria
   set Termination criteria = {term}
@@ -170,6 +170,7 @@ subsection Mesh refinement
 end
 subsection Solver parameters
   subsection Stokes solver parameters
+    set Stokes solver type = {STOKES}
     set GMRES solver restart length = 200
     set Number of cheap Stokes solver steps = 500
   end
