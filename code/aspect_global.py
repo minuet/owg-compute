@@ -24,7 +24,11 @@ small (1536 coarse cells: 300-500 iterations per solve, E-1129-D15 smoke 5). Res
 Env: ASPECT_NP (4, MPI processes), ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_JOB_H (5.6, hours this script may
 take), ASPECT_STOKES (unset = default solver | amg = block AMG), ASPECT_SMOKE, ASPECT_STEPS (steps per smoke piece, 5),
 ASPECT_CFL (1), ASPECT_EXPENSIVE (1000; 0 on 16 GB machines), ASPECT_END_MYR (model time to stop at, default the start
-age), ASPECT_RESTART_URL, DELIVERY.
+age), ASPECT_RESTART_URL, ASPECT_FREESLIP, DELIVERY.
+Free-slip mode (ASPECT_FREESLIP=1, needs a checkpoint): the dynamic topography of the prescribed-velocity run contains the
+surface stress that enforces the plate velocities (E-1129-D15 test 2: RMS ~14 km), so it is recomputed as in forward models
+with imposed plate motions: resume the checkpoint, make the top free-slip, keep the temperature (no advection) and solve
+the Stokes problem once (one step of 1 yr, so the temperature extrapolated to the new step is the stored one).
 Usage (cloud): python aspect_global.py
 """
 import glob, json, os, re, shutil, signal, subprocess, threading, time, zipfile
@@ -44,13 +48,15 @@ EXPENSIVE = int(os.environ.get("ASPECT_EXPENSIVE", "1000"))   # ASPECT default; 
 NET_TIMEOUT_S = 900                       # technical: give up and retry a hung apt-get or git clone (as aspect_si2d.py, PARAM_AUDIT 11.17)
 PACK_POLL_S, PACK_SETTLE_S = 30, 20       # technical: as aspect_si2d.py (PARAM_AUDIT 11.17)
 ENV_KEYS = ("ASPECT_NP", "ASPECT_LAT_REF", "ASPECT_TOP_DZ_KM", "ASPECT_JOB_H", "ASPECT_STOKES", "ASPECT_CFL", "ASPECT_EXPENSIVE",
-            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "DELIVERY")
+            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "DELIVERY")
 STOKES = {"amg": "block AMG"}.get(os.environ.get("ASPECT_STOKES", ""), "default solver")   # ASPECT 'Stokes solver type': default (= block GMG here) or block AMG (PARAM_AUDIT 12.12)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
+FREESLIP = os.environ.get("ASPECT_FREESLIP") == "1"
+FREESLIP_DT_YR = 1                         # technical: the free-slip solve's time step; T at the solve = stored T extrapolated over 1 yr (PARAM_AUDIT 12.12)
 STEPS = int(os.environ.get("ASPECT_STEPS", "5"))
 NP = int(os.environ.get("ASPECT_NP", "4"))   # MPI processes = physical cores, one per core (PARAM_AUDIT 12.12, Modal run)
 DELIVERY = os.environ.get("DELIVERY", "earth_standin")
-TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_amg" if "AMG" in STOKES else "") + ("_smoke" if SMOKE else "")
+TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_amg" if "AMG" in STOKES else "") + ("_smoke" if SMOKE else "") + ("_freeslip" if FREESLIP else "")
 R_CMB, R_TOP = 3481000.0, 6371000.0       # PREM core-mantle boundary and surface (cookbook steinberger)
 T_TOP, T_CMB = 273.0, 3773.0              # cookbook steinberger
 T_ADIABAT = 1613.0                        # cookbook steinberger: adiabatic surface temperature
@@ -64,7 +70,7 @@ os.makedirs("results", exist_ok=True)
 R_B = R_TOP - TOP_DEPTH_KM * 1e3
 R_LIST = [(R_CMB + R_B) / 2, R_B]   # coarse radial splits; refinement halves each layer GLOBAL_REF times
 res = {"script": "aspect_global.py", "stokes": STOKES, "lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": 3 * 2 ** GLOBAL_REF,
-       "smoke": SMOKE, "delivery": DELIVERY, "cfl": CFL, "expensive": EXPENSIVE,
+       "smoke": SMOKE, "freeslip": FREESLIP, "delivery": DELIVERY, "cfl": CFL, "expensive": EXPENSIVE,
        "env": {k: os.environ[k] for k in ENV_KEYS if k in os.environ}}
 
 
@@ -130,13 +136,14 @@ set Start time = 0
 set End time = {end_yr:g}
 set Output directory = {OUT}
 set Adiabatic surface temperature = {T_ADIABAT}
-set Nonlinear solver scheme = single Advection, single Stokes
+set Nonlinear solver scheme = {"no Advection, single Stokes" if FREESLIP else "single Advection, single Stokes"}
 set Resume computation = auto
 set CFL number = {CFL:g}
+{f"set Maximum time step = {FREESLIP_DT_YR:g}" if FREESLIP else ""}
 subsection Termination criteria
   set Termination criteria = {term}
 {end}  set Wall time = {wall_h:.4f}
-  set Checkpoint on termination = true
+  set Checkpoint on termination = {"false" if FREESLIP else "true"}
 end
 subsection Checkpointing
   set Time between checkpoint = {CHECKPOINT_S}
@@ -152,8 +159,8 @@ subsection Geometry model
   end
 end
 subsection Boundary velocity model
-  set Prescribed velocity boundary indicators = top: ascii data
-  set Tangential velocity boundary indicators = bottom
+{"  set Tangential velocity boundary indicators = top, bottom" if FREESLIP else
+   "  set Prescribed velocity boundary indicators = top: ascii data" + chr(10) + "  set Tangential velocity boundary indicators = bottom"}
   subsection Ascii data model
     set Data directory = {D}/vel/
     set Data file name = shell_3d_%s.%d.txt
@@ -263,6 +270,12 @@ if resume:
     res["resumed_from"] = sorted(os.listdir(OUT))
 FIRST_FILE = int(round(start_ma / 5.0))
 PIECES = [STEPS, 2 * STEPS] if SMOKE else [0]          # smoke: End step (absolute) of each piece; 0 = no step limit
+if FREESLIP:                                            # one step after the stored one
+    if not resume:
+        raise SystemExit("ASPECT_FREESLIP needs a checkpoint (ASPECT_RESTART_URL or restart.zip)")
+    n = re.findall(r"\*\*\* Timestep (\d+):", open(f"{OUT}/log.txt").read())
+    res["freeslip_from_step"] = int(n[-1])
+    PIECES = [int(n[-1]) + 1]
 if resume and SMOKE:
     PIECES = []                                         # a smoke never continues a checkpoint
 if os.environ.get("ASPECT_INPUTS_ONLY") == "1":            # local check of the inputs, no ASPECT
@@ -289,7 +302,8 @@ res["pieces"] = []
 json.dump(res, open(f"results/{TAG}_run.json", "w"), indent=1)   # read by cloud/github/rescue.py if the job is cut
 packer = threading.Event()
 packer_t = threading.Thread(target=pack_each_checkpoint, args=(packer,), daemon=True)
-packer_t.start()
+if not FREESLIP:                 # the free-slip solve writes no checkpoint
+    packer_t.start()
 log, steps = "", []
 for end_step in PIECES:
     wall_h = (JOB_H * 3600 - (time.time() - T_SCRIPT) - KILL_GRACE_S - PACK_MARGIN_S) / 3600
@@ -311,7 +325,8 @@ for end_step in PIECES:
     if str(code) != "0":
         break
 packer.set()
-packer_t.join()                  # a packing in progress finishes first
+if not FREESLIP:
+    packer_t.join()                  # a packing in progress finishes first
 mem.terminate()
 os.killpg(live.pid, 15)
 shutil.copy(f"{D}/global.prm", f"results/{TAG}.prm")
@@ -344,7 +359,8 @@ for f in ("statistics", "log.txt"):
         shutil.copy(f"{OUT}/{f}", f"results/{TAG}_{f}")
 if os.path.exists(f"{D}/step_times.txt"):
     shutil.copy(f"{D}/step_times.txt", f"results/{TAG}_step_times.txt")
-pack_restart()
+if not FREESLIP:
+    pack_restart()
 with zipfile.ZipFile(f"results/{TAG}_viz.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for f in glob.glob(f"{OUT}/solution/*") + glob.glob(f"{OUT}/solution.pvd"):
         z.write(f, os.path.relpath(f, OUT))

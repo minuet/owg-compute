@@ -5,7 +5,7 @@ and WINDOW_H ago and has no successor (<base>-s<N+1>) yet, and lets chain.py dec
 Usage: python sweep.py [dry]"""
 import datetime as dt, json, os, re, subprocess, sys
 
-PREFIXES = ("brune-", "r2d-", "si2dc-")   # as chain.yml
+PREFIXES = ("brune-", "r2d-", "si2dc-", "arc-")   # as chain.yml
 WINDOW_H = 6       # technical: covers late cron starts (GitHub delays them up to about 1 h) several times (PARAM_AUDIT 11.20)
 GUARD_MIN = 20     # technical: chain.yml needs about 1 min after a run ends; never continue a run twice (PARAM_AUDIT 11.20)
 

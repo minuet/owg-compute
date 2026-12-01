@@ -48,7 +48,7 @@ jobs:
         if: always()
         with: {name: "${{ inputs.name }}", path: out/, retention-days: 7}
       - name: Continue the chain in this job (cloud/github/chain.py); sweep.yml's cron fired once in 4 days (2026-11-27), so it is only a backup
-        if: always() && (startsWith(inputs.name, 'brune-') || startsWith(inputs.name, 'r2d-') || startsWith(inputs.name, 'si2dc-') || startsWith(inputs.name, 'mglobal-'))
+        if: always() && (startsWith(inputs.name, 'brune-') || startsWith(inputs.name, 'r2d-') || startsWith(inputs.name, 'si2dc-') || startsWith(inputs.name, 'mglobal-') || startsWith(inputs.name, 'arc-'))
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           mkdir -p /tmp/res && unzip -oq "out/${{ inputs.name }}.zip" -d /tmp/res

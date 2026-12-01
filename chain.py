@@ -12,6 +12,8 @@ a crash is never continued), the segment limit is not reached, and the verdict i
     and end time as the run (PARAM_AUDIT 11.17);
   - tectonics/aspect_si2d.py: tectonics/diag/si2d_eval.py says UNDECIDED and the end time is not reached; no segment limit
     (the end time bounds it); same variables as the run (PARAM_AUDIT 11.20).
+  - tectonics/aspect_arcay.py: the cooling run (ARC_MODE=cool) until the end time; the subduction run while
+    tectonics/diag/arcay_eval.py says UNDECIDED and the end time is not reached; same variables (PARAM_AUDIT 11.21).
   - mantle/aspect_global.py: until the end time (no verdict: the whole plate history is needed, E-1129-D15); same variables
     as the run, except the checkpoint link (the next segment reads restart_from).
 The next segment is named <title without -sN>-s<N+1> and reads the checkpoint of this run (run.yml input
@@ -20,14 +22,18 @@ import contextlib, glob, io, json, os, re, subprocess, sys
 import brune_m1_eval as ev
 import rift2d_eval as r2
 import si2d_eval as s2
+import arcay_eval as ae
 
 MAX_SEGMENTS = 4                   # technical: 30 Myr in the deepest box takes about two 5.3 h segments (PARAM_AUDIT 11.17)
 
 d, title, rid = sys.argv[1:4]
 mode = sys.argv[4] if len(sys.argv) > 4 else ""
 run = json.load(open(glob.glob(f"{d}/*_run.json")[0]))
-rift2d, si2d, glob3d = (run.get("script") == s for s in ("aspect_rift2d.py", "aspect_si2d.py", "aspect_global.py"))
-if run.get("script") not in (None, "aspect_rift2d.py", "aspect_si2d.py", "aspect_global.py"):   # aspect_brune.py runs carry no "script"
+rift2d, si2d, glob3d, arc = (run.get("script") == s for s in ("aspect_rift2d.py", "aspect_si2d.py", "aspect_global.py", "aspect_arcay.py"))
+arc_cool = arc and run.get("mode") == "cool"
+si2d = si2d or arc                 # same rules: until the end time, no segment limit
+glob3d = glob3d or arc_cool        # no verdict: the whole cooling history is needed
+if run.get("script") not in (None, "aspect_rift2d.py", "aspect_si2d.py", "aspect_global.py", "aspect_arcay.py"):   # aspect_brune.py runs carry no "script"
     print(f"not continued: no chain for {run['script']}")
     raise SystemExit
 m = re.search(r"-s(\d+)$", title)
@@ -43,6 +49,11 @@ if not why and not glob3d:
         v = r2.verdict(d)
         print(v)
         why = "verdict already decided" if v["verdict"] != "UNDECIDED" else ""
+    elif arc:
+        v = ae.verdict(d)
+        print({k: v[k] for k in ("verdict", "at_myr", "d_sub_km")}, "depths young/old km:",
+              (v["max_depth_young_km"] or [None])[-1], (v["max_depth_old_km"] or [None])[-1])
+        why = "verdict already decided" if v["verdict"] != "UNDECIDED" else ""
     elif si2d:
         v = s2.verdict(d)
         print({k: v[k] for k in ("verdict", "at_myr")}, "depths young/old km:", v["max_depth_young_km"][-1],
@@ -57,9 +68,9 @@ if why:
     print(f"not continued: {why}")
     raise SystemExit
 if rift2d or si2d or glob3d:
-    drop = ("ASPECT_RESTART_URL", "ASPECT_JOB_H", "ASPECT_EXPENSIVE") if glob3d else ()   # set by the platform, not the run
+    drop = ("ASPECT_RESTART_URL", "ASPECT_JOB_H", "ASPECT_EXPENSIVE") if glob3d and not arc else ()   # set by the platform, not the run
     script, args = run["script"], [f"ENV:{k}={v}" for k, v in run["env"].items() if k not in drop]
-    args += ["ENV:ASPECT_EXPENSIVE=0"] if glob3d else []   # GitHub 16 GB: fail cleanly instead of the 18 GB fallback (PARAM_AUDIT 12.12)
+    args += ["ENV:ASPECT_EXPENSIVE=0"] if glob3d and not arc else []   # GitHub 16 GB: fail cleanly instead of the 18 GB fallback (PARAM_AUDIT 12.12)
 else:
     F = run["F_TN_m"]
     end = (ev.T_PAPER[F] * ev.TOL if F in ev.T_PAPER else ev.T_FAIL)
