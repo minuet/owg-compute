@@ -12,6 +12,8 @@ a crash is never continued), the segment limit is not reached, and the verdict i
     and end time as the run (PARAM_AUDIT 11.17);
   - tectonics/aspect_si2d.py: tectonics/diag/si2d_eval.py says UNDECIDED and the end time is not reached; no segment limit
     (the end time bounds it); same variables as the run (PARAM_AUDIT 11.20).
+  - mantle/aspect_global.py: until the end time (no verdict: the whole plate history is needed, E-1129-D15); same variables
+    as the run, except the checkpoint link (the next segment reads restart_from).
 The next segment is named <title without -sN>-s<N+1> and reads the checkpoint of this run (run.yml input
 restart_from)."""
 import contextlib, glob, io, json, os, re, subprocess, sys
@@ -24,8 +26,8 @@ MAX_SEGMENTS = 4                   # technical: 30 Myr in the deepest box takes 
 d, title, rid = sys.argv[1:4]
 mode = sys.argv[4] if len(sys.argv) > 4 else ""
 run = json.load(open(glob.glob(f"{d}/*_run.json")[0]))
-rift2d, si2d = run.get("script") == "aspect_rift2d.py", run.get("script") == "aspect_si2d.py"
-if run.get("script") not in (None, "aspect_rift2d.py", "aspect_si2d.py"):   # aspect_brune.py runs carry no "script"
+rift2d, si2d, glob3d = (run.get("script") == s for s in ("aspect_rift2d.py", "aspect_si2d.py", "aspect_global.py"))
+if run.get("script") not in (None, "aspect_rift2d.py", "aspect_si2d.py", "aspect_global.py"):   # aspect_brune.py runs carry no "script"
     print(f"not continued: no chain for {run['script']}")
     raise SystemExit
 m = re.search(r"-s(\d+)$", title)
@@ -33,9 +35,10 @@ seg, base = (int(m.group(1)), title[:m.start()]) if m else (1, title)
 why = ("no ASPECT run" if not run.get("pieces") else
        "smoke run" if run["smoke"] and mode != "smoke" else
        "an ASPECT piece failed" if any(p["exit"] not in ("0", "timeout") for p in run["pieces"]) else
-       "end time reached" if si2d and run["pieces"][-1]["model_yr"] >= run["end_myr"] * 1e6 * (1 - 1e-6) else
-       "segment limit reached" if not si2d and seg >= (MAX_SEGMENTS if rift2d else 2) else "")
-if not why:
+       "no step made" if glob3d and run["pieces"][-1].get("model_yr") is None else
+       "end time reached" if (si2d or glob3d) and run["pieces"][-1]["model_yr"] >= run["end_myr"] * 1e6 * (1 - 1e-6) else
+       "segment limit reached" if not (si2d or glob3d) and seg >= (MAX_SEGMENTS if rift2d else 2) else "")
+if not why and not glob3d:
     if rift2d:
         v = r2.verdict(d)
         print(v)
@@ -53,8 +56,10 @@ if not why:
 if why:
     print(f"not continued: {why}")
     raise SystemExit
-if rift2d or si2d:
-    script, args = run["script"], [f"ENV:{k}={v}" for k, v in run["env"].items()]
+if rift2d or si2d or glob3d:
+    drop = ("ASPECT_RESTART_URL", "ASPECT_JOB_H", "ASPECT_EXPENSIVE") if glob3d else ()   # set by the platform, not the run
+    script, args = run["script"], [f"ENV:{k}={v}" for k, v in run["env"].items() if k not in drop]
+    args += ["ENV:ASPECT_EXPENSIVE=0"] if glob3d else []   # GitHub 16 GB: fail cleanly instead of the 18 GB fallback (PARAM_AUDIT 12.12)
 else:
     F = run["F_TN_m"]
     end = (ev.T_PAPER[F] * ev.TOL if F in ev.T_PAPER else ev.T_FAIL)

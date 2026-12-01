@@ -52,7 +52,7 @@ NOYIELD = os.environ.get("SI_NOYIELD", "")          # grid diagnosis: "plates" =
 DAMPER = os.environ.get("SI_DAMPER")                 # solver test: plastic damper viscosity, Pa s (PARAM_AUDIT 11.20)
 NP = int(os.environ.get("SI_NP", "4"))            # technical: the 4 cores of a GitHub/Kaggle CPU machine (PARAM_AUDIT 11.20)
 BUILD = os.environ.get("ASPECT_BUILD", "all")
-ENV_KEYS = ("SI_AY", "SI_AO", "SI_TF", "SI_STICKY", "SI_KAPPA_T0", "SI_SCHEME", "SI_NEWTON_SWITCH", "SI_DAMPER", "SI_NOYIELD", "SI_CELL_KM", "SI_NL_TOL", "SI_NL_MAX", "SI_PV_YR", "SI_RESTART_URL", "SI_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ASPECT_DEALII_PPA")
+ENV_KEYS = ("SI_AY", "SI_AO", "SI_TF", "SI_STICKY", "SI_KAPPA_T0", "SI_SCHEME", "SI_NEWTON_SWITCH", "SI_DAMPER", "SI_NOYIELD", "SI_CELL_KM", "SI_YIELD_Z0", "SI_NL_TOL", "SI_NL_MAX", "SI_PV_YR", "SI_RESTART_URL", "SI_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ASPECT_DEALII_PPA")
 DEALII_PPA = ("ginggs/deal.ii-9.6.0-backports", "00CEAEC50DDF6D60DA86B6017271D93D1C37B77C")   # ASPECT_DEALII_PPA=1: deal.II 9.6 on Ubuntu 24.04, to resume TPU checkpoints (9.6.2) on Kaggle CPU (9.5.1) (PARAM_AUDIT 11.19)
 
 MYR = 3.15576e13                   # s (Julian year, ASPECT's year_in_seconds)

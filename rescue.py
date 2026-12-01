@@ -37,6 +37,6 @@ with open(f"{R}/{NAME}.log", "a") as f:
 os.makedirs(O, exist_ok=True)
 with zipfile.ZipFile(f"{O}/{NAME}.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for f in glob.glob(f"{R}/{tag}_*") + [f"{R}/{NAME}.log"]:
-        if os.path.isfile(f) and os.path.getsize(f) < 2e8:     # the size limit of runner.py
+        if os.path.isfile(f) and os.path.getsize(f) < (2e9 if f.endswith("_restart.zip") else 2e8):     # the size limits of runner.py
             z.write(f, os.path.basename(f))
 print(f"rescued {tag}: processes left {left}, checkpoint files {len(files)}")

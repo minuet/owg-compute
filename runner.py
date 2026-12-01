@@ -20,7 +20,7 @@ with open(f"{R}/{NAME}.log", "w") as f:
     code = subprocess.run([sys.executable, SCRIPT] + [a for a in ARGS if not a.startswith("ENV:")], cwd=C, env=env,
                           stdout=f, stderr=subprocess.STDOUT).returncode
 files = [fn for fn in set(glob.glob(R + "/*")) - before | {f"{R}/{NAME}.log"} if os.path.isfile(fn)]
-big = [fn for fn in files if os.path.getsize(fn) >= 2e8]
+big = [fn for fn in files if os.path.getsize(fn) >= (2e9 if fn.endswith("_restart.zip") else 2e8)]   # global ASPECT checkpoint ~220 MB (E-1129-D15)
 with open(f"{R}/{NAME}.log", "a") as f:     # say so in the downloaded log instead of dropping files silently
     for fn in big:
         f.write(f"\nNOT PACKED (too large): {os.path.basename(fn)} {os.path.getsize(fn) / 1e6:.0f} MB\n")
