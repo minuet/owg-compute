@@ -44,7 +44,8 @@ KILL_GRACE_S = 600                 # technical: hard stop this long after WALL_H
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 SMOKE_WALL_H = 0.1                 # technical: each smoke piece stops after 6 min (as aspect_rift2d.py)
 STICKY = os.environ.get("SI_STICKY") == "1"
-TAG = f"si2d_ay{AY:g}_ao{AO:g}_tf{TF}" + ("_sw" if STICKY else "")
+YIELD_Z0 = os.environ.get("SI_YIELD_Z0", "top")   # "seafloor": yield pressure counted from the sea floor, ZZL eq. 2 with pore pressure (PARAM_AUDIT 11.19)
+TAG = f"si2d_ay{AY:g}_ao{AO:g}_tf{TF}" + ("_sw" if STICKY else "") + ("_zsf" if YIELD_Z0 == "seafloor" else "")
 SCHEME = os.environ.get("SI_SCHEME", "single Advection, iterated defect correction Stokes")   # as aspect_rift2d.py; Newton test (PARAM_AUDIT 11.20)
 NEWTON_SWITCH = os.environ.get("SI_NEWTON_SWITCH")   # solver test: Picard until this residual, then Newton (PARAM_AUDIT 11.20)
 NOYIELD = os.environ.get("SI_NOYIELD", "")          # grid diagnosis: "plates" = plate rocks never yield, "all" = nothing yields (E-1127-06)
@@ -190,7 +191,7 @@ set CFL number = {CFL}
 set Maximum time step = {DT_MAX_YR:g}
 set Output directory = output
 set Pressure normalization = {'surface' if STICKY else 'no'}
-set Prescribe internal velocities = true
+{f"set Surface pressure = {-RHO_W * G * WATER_KM * 1e3:g}{chr(10)}" if STICKY and YIELD_Z0 == "seafloor" else ""}set Prescribe internal velocities = true
 subsection Prescribed velocities
   subsection Indicator function
     set Variable names = x,y,t
@@ -322,7 +323,7 @@ subsection Postprocess
     set Evaluation points = {pts}
   end
   subsection Visualization
-    set List of output variables = material properties, strain rate
+    set List of output variables = material properties, strain rate{", adiabat" if YIELD_Z0 == "seafloor" else ""}
     set Output format = vtu
     set Time between graphical output = {0 if SMOKE else VIZ_YR:g}
     set Interpolate output = false
