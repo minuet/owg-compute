@@ -44,15 +44,16 @@ KILL_GRACE_S = 600                 # technical: hard stop this long after WALL_H
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 SMOKE_WALL_H = 0.1                 # technical: each smoke piece stops after 6 min (as aspect_rift2d.py)
 STICKY = os.environ.get("SI_STICKY") == "1"
+PARTICLES = os.environ.get("SI_PARTICLES") == "1"   # fields carried by particles as ZZL, settings of ASPECT benchmark kaus_2010 (PARAM_AUDIT 11.19)
 YIELD_Z0 = os.environ.get("SI_YIELD_Z0", "top")   # "seafloor": yield pressure counted from the sea floor, ZZL eq. 2 with pore pressure (PARAM_AUDIT 11.19)
-TAG = f"si2d_ay{AY:g}_ao{AO:g}_tf{TF}" + ("_sw" if STICKY else "") + ("_zsf" if YIELD_Z0 == "seafloor" else "")
+TAG = f"si2d_ay{AY:g}_ao{AO:g}_tf{TF}" + ("_sw" if STICKY else "") + ("_zsf" if YIELD_Z0 == "seafloor" else "") + ("_pt" if PARTICLES else "")
 SCHEME = os.environ.get("SI_SCHEME", "single Advection, iterated defect correction Stokes")   # as aspect_rift2d.py; Newton test (PARAM_AUDIT 11.20)
 NEWTON_SWITCH = os.environ.get("SI_NEWTON_SWITCH")   # solver test: Picard until this residual, then Newton (PARAM_AUDIT 11.20)
 NOYIELD = os.environ.get("SI_NOYIELD", "")          # grid diagnosis: "plates" = plate rocks never yield, "all" = nothing yields (E-1127-06)
 DAMPER = os.environ.get("SI_DAMPER")                 # solver test: plastic damper viscosity, Pa s (PARAM_AUDIT 11.20)
 NP = int(os.environ.get("SI_NP", "4"))            # technical: the 4 cores of a GitHub/Kaggle CPU machine (PARAM_AUDIT 11.20)
 BUILD = os.environ.get("ASPECT_BUILD", "all")
-ENV_KEYS = ("SI_AY", "SI_AO", "SI_TF", "SI_STICKY", "SI_KAPPA_T0", "SI_SCHEME", "SI_NEWTON_SWITCH", "SI_DAMPER", "SI_NOYIELD", "SI_CELL_KM", "SI_YIELD_Z0", "SI_NL_TOL", "SI_NL_MAX", "SI_PV_YR", "SI_RESTART_URL", "SI_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ASPECT_DEALII_PPA")
+ENV_KEYS = ("SI_AY", "SI_AO", "SI_TF", "SI_STICKY", "SI_KAPPA_T0", "SI_SCHEME", "SI_NEWTON_SWITCH", "SI_DAMPER", "SI_NOYIELD", "SI_CELL_KM", "SI_YIELD_Z0", "SI_PARTICLES", "SI_NL_TOL", "SI_NL_MAX", "SI_PV_YR", "SI_RESTART_URL", "SI_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ASPECT_DEALII_PPA")
 DEALII_PPA = ("ginggs/deal.ii-9.6.0-backports", "00CEAEC50DDF6D60DA86B6017271D93D1C37B77C")   # ASPECT_DEALII_PPA=1: deal.II 9.6 on Ubuntu 24.04, to resume TPU checkpoints (9.6.2) on Kaggle CPU (9.5.1) (PARAM_AUDIT 11.19)
 
 MYR = 3.15576e13                   # s (Julian year, ASPECT's year_in_seconds)
@@ -177,6 +178,23 @@ def prm(end_yr, wall_h, resume):
             f"d<={PUSH_Z[1] * 1e3:g}")
     pts = ";".join(f"{x * 1e3:g},{(Y_KM - z) * 1e3:g}" for z in np.arange(PV_Z[0], PV_Z[1] + 1e-9, PV_Z[2])
                    for x in np.arange(PV_X[0], PV_X[1] + 1e-9, PV_X[2]))
+    names = ["crust_y", "crust_o", "tf_c", "tf_m", "push", "contact"] + (["water"] if STICKY else [])
+    PT_FIELDS = ("  set Compositional field methods = particles\n  set Mapped particle properties = plastic_strain: plastic_strain, "
+                 + ", ".join(f"{n}: initial {n}" for n in names) + "\n")
+    PT_BLOCK = """subsection Particles
+  set Minimum particles per cell = 40
+  set Maximum particles per cell = 60
+  set Load balancing strategy = remove and add particles
+  set List of particle properties = initial composition, viscoplastic strain invariants
+  set Interpolation scheme = cell average
+  set Particle generator name = reference cell
+  subsection Generator
+    subsection Reference cell
+      set Number of particles per cell per direction = 7
+    end
+  end
+end
+"""
     return f"""
 set Dimension = 2
 set Additional shared libraries = {PLUGIN}
@@ -245,8 +263,8 @@ end
 subsection Compositional fields
   set Number of fields = {8 if STICKY else 7}
   set Names of fields = plastic_strain, crust_y, crust_o, tf_c, tf_m, push, contact{", water" if STICKY else ""}
-end
-subsection Initial composition model
+{PT_FIELDS if PARTICLES else ""}end
+{PT_BLOCK if PARTICLES else ""}subsection Initial composition model
   set Model name = function
   subsection Function
     set Variable names = x,y
@@ -317,8 +335,8 @@ subsection Checkpointing
   set Time between checkpoint = {SMOKE_CHECKPOINT_S if SMOKE else CHECKPOINT_S}
 end
 subsection Postprocess
-  set List of postprocessors = point values, velocity statistics, topography, visualization
-  subsection Point values
+  set List of postprocessors = point values, velocity statistics, topography, visualization{", particles" if PARTICLES else ""}
+{"  subsection Particles" + chr(10) + "    set Data output format = none" + chr(10) + "  end" + chr(10) if PARTICLES else ""}  subsection Point values
     set Time between point values output = {PV_YR:g}
     set Evaluation points = {pts}
   end
