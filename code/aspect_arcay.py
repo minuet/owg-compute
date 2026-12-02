@@ -115,8 +115,10 @@ def write_inputs():
         ty, to = np.interp(z, zp, ty), np.interp(z, zp, to)
         w = np.clip((x - (X_WZ - TTW_KM / 2)) / TTW_KM, 0, 1)
         T = ty[:, None] * (1 - w[None, :]) + to[:, None] * w[None, :]
-        for side, t in (("left", ty), ("right", to)):
-            p = lithostatic(z, t)
+        p_l, p_r = lithostatic(z, ty), lithostatic(z, to)
+        p_l += p_r[-1] - p_l[-1]       # isostatic: equal at the box base, the young side's excess at the top (PARAM_AUDIT 11.21)
+        off = float(p_r[-1] - lithostatic(z, ty)[-1]) / 1e6
+        for side, p in (("left", p_l), ("right", p_r)):
             with open(f"{D}/box_2d_{side}.0.txt", "w") as f:
                 f.write(f"# POINTS: {len(z)}\n# y pressure\n")
                 for zz, pp in zip(z[::-1], p[::-1]):            # ascending y = H - depth
@@ -125,6 +127,7 @@ def write_inputs():
                 "z1200_old_km": iso_depth(z, to, T_PUSH_R), "z600C_young_km": iso_depth(z, ty, 873.15),
                 "z600C_old_km": iso_depth(z, to, 873.15), "profile_times_myr": [prof["times_myr"][0], prof["times_myr"][-1]]}
         info["zTT_km"] = (info["z1250_young_km"] + info["z1250_old_km"]) / 2
+        info["side_offset_MPa"] = off
     with open(f"{D}/arc_T.txt", "w") as f:
         f.write(f"# POINTS: {len(x)} {len(z)}\n# x y T\n")
         for j in range(len(z) - 1, -1, -1):                     # ascending y
@@ -148,6 +151,7 @@ def prm(end_yr, wall_h, resume, info):
     zones = zones if zones[-1] >= H_KM else zones + [H_KM]
     pts = ";".join(f"{x * 1e3:g},{(H_KM - z) * 1e3:g}" for z in np.arange(PV_Z[0], PV_Z[1] + 1e-9, PV_Z[2])
                    for x in np.arange(PV_X[0], PV_X[1] + 1e-9, PV_X[2]))
+    ref_fn = f"if(x>={REF_X[0] * 1e3:g} && x<={REF_X[1] * 1e3:g} && H-y<={REF_Z * 1e3:g}, {REF_LEVELS}, 0)"
     v_s = V_HALF / (MYR / 1e6)                                   # m/s
     if MODE == "cool":
         bc = "subsection Boundary velocity model\n  set Tangential velocity boundary indicators = left, right, bottom, top\nend\n"
@@ -211,15 +215,21 @@ end
 subsection Mesh refinement
   set Initial global refinement = 0
   set Initial adaptive refinement = {REF_LEVELS}
-  set Strategy = minimum refinement function
-  set Refinement fraction = 0
+  set Strategy = minimum refinement function, maximum refinement function
+  set Refinement fraction = 1
   set Coarsening fraction = 0
   set Time steps between mesh refinement = 0
   subsection Minimum refinement function
     set Coordinate system = cartesian
     set Variable names = x,y
     set Function constants = H={H:g}
-    set Function expression = if(x>={REF_X[0] * 1e3:g} && x<={REF_X[1] * 1e3:g} && H-y<={REF_Z * 1e3:g}, {REF_LEVELS}, 0)
+    set Function expression = {ref_fn}
+  end
+  subsection Maximum refinement function
+    set Coordinate system = cartesian
+    set Variable names = x,y
+    set Function constants = H={H:g}
+    set Function expression = {ref_fn}
   end
 end
 subsection Solver parameters
