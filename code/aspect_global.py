@@ -53,7 +53,7 @@ EXPENSIVE = int(os.environ.get("ASPECT_EXPENSIVE", "1000"))   # ASPECT default; 
 NET_TIMEOUT_S = 900                       # technical: give up and retry a hung apt-get or git clone (as aspect_si2d.py, PARAM_AUDIT 11.17)
 PACK_POLL_S, PACK_SETTLE_S = 30, 20       # technical: as aspect_si2d.py (PARAM_AUDIT 11.17)
 ENV_KEYS = ("ASPECT_NP", "ASPECT_LAT_REF", "ASPECT_TOP_DZ_KM", "ASPECT_JOB_H", "ASPECT_STOKES", "ASPECT_CFL", "ASPECT_TOL", "ASPECT_CHEAP", "ASPECT_EXPENSIVE",
-            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "DELIVERY")
+            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "ASPECT_BETA", "DELIVERY")
 STOKES = {"amg": "block AMG"}.get(os.environ.get("ASPECT_STOKES", ""), "default solver")   # ASPECT 'Stokes solver type': default (= block GMG here) or block AMG (PARAM_AUDIT 12.12)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 FREESLIP = os.environ.get("ASPECT_FREESLIP") == "1"
@@ -70,6 +70,7 @@ SH_COHESION = 2e7                         # Pa, stress cap for shear heating onl
 CHECKPOINT_S = 1800                       # technical: at most 30 min lost when a segment is cut (as aspect_brune)
 DT_OUT_YR = 5e6                           # keep dynamic topography every 5 Myr (delivery snapshot spacing)
 VIZ_YR = float(os.environ.get("ASPECT_VIZ_YR", "5e7"))   # technical: a picture every 50 Myr for checking; diagnosis runs set less (PARAM_AUDIT 12.12)
+BETA = float(os.environ.get("ASPECT_BETA", "0.078"))   # entropy-viscosity beta: ASPECT's 3-D value (default 0.052 is the 2-D one; parameters.cc, E-1203-03, PARAM_AUDIT 12.12)
 VIZ_DIAG = os.environ.get("ASPECT_VIZ_DIAG") == "1"   # diagnosis: heating terms, strain rate, alpha and cp in the pictures, reduced to one row per cell (E-1203-03)
 os.makedirs("results", exist_ok=True)
 R_B = R_TOP - TOP_DEPTH_KM * 1e3
@@ -151,6 +152,11 @@ subsection Termination criteria
 end
 subsection Checkpointing
   set Time between checkpoint = {CHECKPOINT_S}
+end
+subsection Discretization
+  subsection Stabilization parameters
+    set beta = {BETA:g}
+  end
 end
 subsection Geometry model
   set Model name = spherical shell
