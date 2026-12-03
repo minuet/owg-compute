@@ -23,15 +23,18 @@ small (1536 coarse cells: 300-500 iterations per solve, E-1129-D15 smoke 5). Res
 (lithosphere, mantle/diag/boundary_layer_resolution.py), 2 x 2^GLOBAL_REF equal layers below, ~290 km laterally.
 Env: ASPECT_NP (4, MPI processes), ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_JOB_H (5.6, hours this script may
 take), ASPECT_STOKES (unset = default solver | amg = block AMG), ASPECT_SMOKE, ASPECT_STEPS (steps per smoke piece, 5),
-ASPECT_CFL (1), ASPECT_EXPENSIVE (1000; 0 on 16 GB machines), ASPECT_END_MYR (model time to stop at, default the start
+ASPECT_CFL (1), ASPECT_TOL (1e-7), ASPECT_CHEAP (1000), ASPECT_EXPENSIVE (1000; 0 on 16 GB machines), ASPECT_END_MYR (model time to stop at, default the start
 age), ASPECT_RESTART_URL, ASPECT_FREESLIP, DELIVERY.
 Free-slip mode (ASPECT_FREESLIP=1, needs a checkpoint): the dynamic topography of the prescribed-velocity run contains the
 surface stress that enforces the plate velocities (E-1129-D15 test 2: RMS ~14 km), so it is recomputed as in forward models
 with imposed plate motions: resume the checkpoint, make the top free-slip, keep the temperature (no advection) and solve
-the Stokes problem once (one step of 1 yr, so the temperature extrapolated to the new step is the stored one).
+the Stokes problem once. Rigid rotation is removed (free slip on both surfaces; ASPECT cookbook steinberger). ASPECT
+extrapolates the temperature to the new step with the step size stored in the checkpoint (helper_functions.cc
+initialize_current_linearization_point; the step size is set at the end of the previous step, core.cc), so the build of
+this mode switches that extrapolation off and the solve uses the stored temperature (PARAM_AUDIT 12.12, E-1129-D15).
 Usage (cloud): python aspect_global.py
 """
-import glob, json, os, re, shutil, signal, subprocess, threading, time, zipfile
+import glob, json, os, re, shutil, signal, subprocess, sys, threading, time, zipfile
 import numpy as np
 
 A = "/tmp/aspect"; B = "/tmp/aspect-build"; D = os.environ.get("ASPECT_DIR", "/tmp/run"); OUT = f"{D}/output"
@@ -44,15 +47,16 @@ JOB_H = float(os.environ.get("ASPECT_JOB_H", "5.6"))   # technical: GitHub tool 
 KILL_GRACE_S = 1200                       # technical: hard stop this long after the wall time: one step (Kaggle ~12 min) + checkpoint (PARAM_AUDIT 12.12)
 PACK_MARGIN_S = 600                       # technical: final packing (restart ~220 MB) and upload after ASPECT (PARAM_AUDIT 12.12)
 CFL = float(os.environ.get("ASPECT_CFL", "1"))   # ASPECT default (parameters.cc:135); larger only after the comparison test (PARAM_AUDIT 12.12)
+TOL = float(os.environ.get("ASPECT_TOL", "1e-7"))   # ASPECT default (parameters.cc:464); free-slip solve 1e-5, its residual floor is 2.1e-6 (PARAM_AUDIT 12.12)
+CHEAP = int(os.environ.get("ASPECT_CHEAP", "1000"))   # ASPECT default (parameters.cc:488); fewer only for a solver-history test (PARAM_AUDIT 12.12)
 EXPENSIVE = int(os.environ.get("ASPECT_EXPENSIVE", "1000"))   # ASPECT default; 0 = fail cleanly instead of the 18 GB fallback on a 16 GB machine (PARAM_AUDIT 12.12)
 NET_TIMEOUT_S = 900                       # technical: give up and retry a hung apt-get or git clone (as aspect_si2d.py, PARAM_AUDIT 11.17)
 PACK_POLL_S, PACK_SETTLE_S = 30, 20       # technical: as aspect_si2d.py (PARAM_AUDIT 11.17)
-ENV_KEYS = ("ASPECT_NP", "ASPECT_LAT_REF", "ASPECT_TOP_DZ_KM", "ASPECT_JOB_H", "ASPECT_STOKES", "ASPECT_CFL", "ASPECT_EXPENSIVE",
-            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "DELIVERY")
+ENV_KEYS = ("ASPECT_NP", "ASPECT_LAT_REF", "ASPECT_TOP_DZ_KM", "ASPECT_JOB_H", "ASPECT_STOKES", "ASPECT_CFL", "ASPECT_TOL", "ASPECT_CHEAP", "ASPECT_EXPENSIVE",
+            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "DELIVERY")
 STOKES = {"amg": "block AMG"}.get(os.environ.get("ASPECT_STOKES", ""), "default solver")   # ASPECT 'Stokes solver type': default (= block GMG here) or block AMG (PARAM_AUDIT 12.12)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 FREESLIP = os.environ.get("ASPECT_FREESLIP") == "1"
-FREESLIP_DT_YR = 1                         # technical: the free-slip solve's time step; T at the solve = stored T extrapolated over 1 yr (PARAM_AUDIT 12.12)
 STEPS = int(os.environ.get("ASPECT_STEPS", "5"))
 NP = int(os.environ.get("ASPECT_NP", "4"))   # MPI processes = physical cores, one per core (PARAM_AUDIT 12.12, Modal run)
 DELIVERY = os.environ.get("DELIVERY", "earth_standin")
@@ -65,7 +69,8 @@ H_MANTLE = 3.2e-12                        # W/kg, mantle radiogenic heating ~13 
 SH_COHESION = 2e7                         # Pa, stress cap for shear heating only (ASPECT default; prescribed plates, PARAM_AUDIT 12.12)
 CHECKPOINT_S = 1800                       # technical: at most 30 min lost when a segment is cut (as aspect_brune)
 DT_OUT_YR = 5e6                           # keep dynamic topography every 5 Myr (delivery snapshot spacing)
-VIZ_YR = 5e7                              # technical: a picture every 50 Myr for checking
+VIZ_YR = float(os.environ.get("ASPECT_VIZ_YR", "5e7"))   # technical: a picture every 50 Myr for checking; diagnosis runs set less (PARAM_AUDIT 12.12)
+VIZ_DIAG = os.environ.get("ASPECT_VIZ_DIAG") == "1"   # diagnosis: heating terms, strain rate, alpha and cp in the pictures, reduced to one row per cell (E-1203-03)
 os.makedirs("results", exist_ok=True)
 R_B = R_TOP - TOP_DEPTH_KM * 1e3
 R_LIST = [(R_CMB + R_B) / 2, R_B]   # coarse radial splits; refinement halves each layer GLOBAL_REF times
@@ -139,7 +144,6 @@ set Adiabatic surface temperature = {T_ADIABAT}
 set Nonlinear solver scheme = {"no Advection, single Stokes" if FREESLIP else "single Advection, single Stokes"}
 set Resume computation = auto
 set CFL number = {CFL:g}
-{f"set Maximum time step = {FREESLIP_DT_YR:g}" if FREESLIP else ""}
 subsection Termination criteria
   set Termination criteria = {term}
 {end}  set Wall time = {wall_h:.4f}
@@ -158,6 +162,7 @@ subsection Geometry model
     set Initial lateral refinement = {LAT_REF - GLOBAL_REF}
   end
 end
+{"subsection Nullspace removal" + chr(10) + "  set Remove nullspace = net rotation" + chr(10) + "end" if FREESLIP else ""}
 subsection Boundary velocity model
 {"  set Tangential velocity boundary indicators = top, bottom" if FREESLIP else
    "  set Prescribed velocity boundary indicators = top: ascii data" + chr(10) + "  set Tangential velocity boundary indicators = bottom"}
@@ -232,6 +237,8 @@ subsection Solver parameters
   subsection Stokes solver parameters
     set Stokes solver type = {STOKES}
     set GMRES solver restart length = 200
+    set Number of cheap Stokes solver steps = {CHEAP}
+    set Linear solver tolerance = {TOL:g}
     set Maximum number of expensive Stokes solver steps = {EXPENSIVE}
   end
   subsection Matrix Free
@@ -245,11 +252,11 @@ subsection Postprocess
     set Output bottom = false
   end
   subsection Visualization
-    set List of output variables = material properties, nonadiabatic temperature
+    set List of output variables = material properties, nonadiabatic temperature{", heating, strain rate" if VIZ_DIAG else ""}
     set Output format = vtu
     set Time between graphical output = {VIZ_YR:g}
     subsection Material properties
-      set List of material properties = density, viscosity
+      set List of material properties = density, viscosity{", thermal expansivity, specific heat" if VIZ_DIAG else ""}
     end
   end
 end
@@ -286,9 +293,21 @@ SUDO = "sudo " if os.geteuid() != 0 else ""             # GitHub runs as a user,
 run(f"set -o pipefail; for i in 1 2; do {SUDO}timeout -k 30 {NET_TIMEOUT_S} apt-get update -qq && {SUDO}DEBIAN_FRONTEND=noninteractive "
     f"timeout -k 30 {NET_TIMEOUT_S} apt-get install -y -qq libdeal.ii-dev cmake ninja-build 2>&1 | tail -3 && break; done")
 run(f"timeout -k 30 {NET_TIMEOUT_S} git clone -q --depth 1 --branch v3.0.0 https://github.com/geodynamics/aspect.git {A}")
+if FREESLIP:                     # no extrapolation of the stored temperature (see the docstring)
+    f = f"{A}/source/simulator/helper_functions.cc"; src = open(f).read()
+    i = src.find("Simulator<dim>::initialize_current_linearization_point ()")
+    j = src.find("if (timestep_number > 1)", i)
+    if i < 0 or not 0 < j - i < 600:     # the test must sit inside that short function
+        raise SystemExit("free-slip patch: extrapolation test not found in helper_functions.cc")
+    open(f, "w").write(src[:j] + "if (false)" + src[j + len("if (timestep_number > 1)"):])
+    res["freeslip_patch"] = "no extrapolation"
 run(f"cmake -S {A} -B {B} -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1 | tail -3")
-_, _, res["build_s"] = run(f"ninja -C {B} -j {NP} 2>&1 | tail -3")
+BUILD_J = min(NP, os.cpu_count())                      # compile jobs: no more than the machine's threads (np112chk: -j 112 on 4 cores ran out of memory, 4.2 h)
+_, _, res["build_s"] = run(f"ninja -C {B} -j {BUILD_J} 2>&1 | tail -3")
 EXE = f"{B}/aspect-release" if os.path.exists(f"{B}/aspect-release") else f"{B}/aspect"
+if not os.path.exists(EXE):                             # ninja's exit is hidden by the pipe to tail
+    json.dump(res, open(f"results/{TAG}_run.json", "w"), indent=1)
+    raise SystemExit("ASPECT build failed (see the ninja lines above)")
 mem = subprocess.Popen(["bash", "-c", "while sleep 10; do free -m | awk '/Mem:/{print $3}'; done"], stdout=open(f"{D}/mem_used_mb.txt", "w"))
 # Live copy of the key log lines and memory into the job log (runner.py's stdout, the GitHub log): when the machine dies
 # (smokes 5b and 6, exit 143, rescue/upload steps skipped) nothing else survives. step_times.txt: wall clock of each step.
@@ -354,13 +373,19 @@ with zipfile.ZipFile(f"results/{TAG}_dyntopo.zip", "w", zipfile.ZIP_DEFLATED) as
         if os.path.exists(f):
             z.write(f, f"dynamic_topography_top.{k:05d}_t{tt[k] / 1e6:.2f}Myr")
 shutil.copy(f"{D}/out.txt", f"results/{TAG}_out.txt")
-for f in ("statistics", "log.txt"):
+for f in ("statistics", "log.txt", "solver_history.txt"):
     if os.path.exists(f"{OUT}/{f}"):
         shutil.copy(f"{OUT}/{f}", f"results/{TAG}_{f}")
 if os.path.exists(f"{D}/step_times.txt"):
     shutil.copy(f"{D}/step_times.txt", f"results/{TAG}_step_times.txt")
 if not FREESLIP:
     pack_restart()
+if VIZ_DIAG:                     # raw pictures are too big to bring home: one row per cell instead (mantle/diag/global_viz_reduce.py, packed beside this script)
+    pv = sorted(glob.glob(f"{OUT}/solution/solution-*.pvtu"))
+    if pv:
+        run(f"{sys.executable} -I {os.path.abspath('global_viz_reduce.py')} {os.path.abspath(f'results/{TAG}_vizcells.npz')} " + " ".join(pv))
+    for f in glob.glob(f"{OUT}/solution/*"):
+        os.remove(f)
 with zipfile.ZipFile(f"results/{TAG}_viz.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for f in glob.glob(f"{OUT}/solution/*") + glob.glob(f"{OUT}/solution.pvd"):
         z.write(f, os.path.relpath(f, OUT))
