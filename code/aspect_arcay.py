@@ -23,6 +23,10 @@ import numpy as np
 X_KM, H_KM = 2220.0, 555.0
 T_B, T_S, G_AD = 1888.0, 273.0, 0.445            # K, K, K/km
 T_POT = T_B - G_AD * H_KM                         # 1641.0 K: the adiabat extended to the surface
+TPOT_C = os.environ.get("ARC_TPOT_C")             # earth setup: mantle potential temperature, C (PARAM_AUDIT 11.21)
+if TPOT_C:
+    T_POT = float(TPOT_C) + 273.15; T_B = T_POT + G_AD * H_KM
+T0 = os.environ.get("ARC_T0", "cool")             # initial plates: 'cool' (Arcay's cooling run) or 'halfspace' (earth fit)
 RHO, ALPHA, CP, KAPPA = 3300.0, 3.5e-5, 971.0, 8e-7
 D0 = 9.20e-8                                      # W/m3
 E_M, E_C, VA = 465e3, 360e3, 1.7e-5
@@ -67,8 +71,11 @@ WALL_H = float(os.environ.get("ASPECT_WALL_H", "5.3"))
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
-ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR")
+ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
+            "ARC_TPOT_C", "ARC_T0")
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
+if MODE != "cool" and (TPOT_C or T0 != "cool"):
+    TAG += f"_{T0}_tp{float(TPOT_C or T_POT - 273.15):g}"
 PROFILE = f"results/arcay_cool_k{K:g}.json"
 
 # machinery as tectonics/aspect_si2d.py (PARAM_AUDIT 11.17, 11.20)
@@ -84,7 +91,13 @@ def adiabat(z_km):
 
 
 def column(prof, age):
-    """geotherm of a plate of this age: the cooling run's horizontal mean, linear in time between outputs"""
+    """geotherm of a plate of this age: the cooling run's horizontal mean, linear in time between outputs;
+    ARC_T0=halfspace: half-space cooling of the adiabat, T = Ts + (Tad - Ts) erf(z / 2 sqrt(kappa t))"""
+    if T0 == "halfspace":
+        from math import erf
+        z = np.arange(0.0, H_KM + 1e-9, TAB_KM)
+        e = np.array([erf(zz * 1e3 / (2 * math.sqrt(KAPPA * age * MYR))) for zz in z])
+        return z, T_S + (adiabat(z) - T_S) * e
     t = np.array(prof["times_myr"]); T = np.array(prof["T"])
     i = int(np.clip(np.searchsorted(t, age), 1, len(t) - 1))
     w = (age - t[i - 1]) / (t[i] - t[i - 1])
@@ -113,7 +126,7 @@ def write_inputs():
         T += np.random.default_rng(NOISE_SEED).uniform(-NOISE_K, NOISE_K, T.shape)
         T[0, :] = T_S
     else:
-        prof = json.load(open(PROFILE))
+        prof = json.load(open(PROFILE)) if T0 == "cool" else {"times_myr": [None, None]}
         zp, ty = column(prof, AY); _, to = column(prof, AO)
         ty, to = np.interp(z, zp, ty), np.interp(z, zp, to)
         w = np.clip((x - (X_WZ - TTW_KM / 2)) / TTW_KM, 0, 1)
