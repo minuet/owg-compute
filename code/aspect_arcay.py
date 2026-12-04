@@ -49,6 +49,7 @@ PUSH_R_W = H_KM / NY0 / 2                         # km: half a base cell, the bo
 NOISE_K, NOISE_SEED = 1.0, 0                      # cool mode: initial temperature noise that lets convection start
 DA_FINE, DA_FINE_KM, DA_COARSE_KM = 140.0, 1.0, 10.0   # depth-average zones
 DA_YR, VIZ_YR, PV_YR, F_YR = 0.5e6, 1e6, 0.25e6, 0.0   # Fres every step, so the statistics rows have no gaps
+VIZ_YR = float(os.environ.get("ARC_VIZ_YR", VIZ_YR))   # cooling check segment: 0.2e6 (PARAM_AUDIT 11.21)
 PV_X, PV_Z = (900.0, 1320.0, 4.0), (4.0, 100.0, 4.0)
 F_X_KM, F_ZC_KM, F_DZ_KM = (1027.0, 1127.0, 1674.0), 273.0, 0.5
 TAB_KM = 1.0                                      # initial temperature table spacing
@@ -66,7 +67,7 @@ WALL_H = float(os.environ.get("ASPECT_WALL_H", "5.3"))
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
-ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H")
+ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR")
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
 PROFILE = f"results/arcay_cool_k{K:g}.json"
 
