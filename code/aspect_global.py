@@ -40,7 +40,7 @@ import numpy as np
 A = "/tmp/aspect"; B = "/tmp/aspect-build"; D = os.environ.get("ASPECT_DIR", "/tmp/run"); OUT = f"{D}/output"
 LAT_REF = int(os.environ.get("ASPECT_LAT_REF", "5"))      # 6144 surface cells, ~290 km (as the speed test; PARAM_AUDIT 12.12)
 TOP_DZ_KM = float(os.environ.get("ASPECT_TOP_DZ_KM", "50"))  # layer thickness in the lithosphere (PARAM_AUDIT 12.12)
-GLOBAL_REF = 3                            # global refinements -> 4 multigrid levels, 288 coarse cells (PARAM_AUDIT 12.12)
+GLOBAL_REF = int(os.environ.get("ASPECT_GLOBAL_REF", "3"))   # global refinements -> 4 multigrid levels, 288 coarse cells; 4 with TOP_DZ_KM 25 halves every layer at the same lateral cells (resolution test E-1205-01; PARAM_AUDIT 12.12)
 TOP_DEPTH_KM = TOP_DZ_KM * 2 ** GLOBAL_REF   # 400 km: >= thick continental lithosphere ~250 km (PARAM_AUDIT 12.12)
 T_SCRIPT = time.time()
 JOB_H = float(os.environ.get("ASPECT_JOB_H", "5.6"))   # technical: GitHub tool step 340 min = 5.67 h; Kaggle 11.5 (PARAM_AUDIT 12.12, segments)
@@ -53,7 +53,7 @@ EXPENSIVE = int(os.environ.get("ASPECT_EXPENSIVE", "1000"))   # ASPECT default; 
 NET_TIMEOUT_S = 900                       # technical: give up and retry a hung apt-get or git clone (as aspect_si2d.py, PARAM_AUDIT 11.17)
 PACK_POLL_S, PACK_SETTLE_S = 30, 20       # technical: as aspect_si2d.py (PARAM_AUDIT 11.17)
 ENV_KEYS = ("ASPECT_NP", "ASPECT_LAT_REF", "ASPECT_TOP_DZ_KM", "ASPECT_JOB_H", "ASPECT_STOKES", "ASPECT_CFL", "ASPECT_TOL", "ASPECT_CHEAP", "ASPECT_EXPENSIVE",
-            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "ASPECT_BETA", "ASPECT_AMR", "DELIVERY")
+            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "ASPECT_BETA", "ASPECT_AMR", "ASPECT_GLOBAL_REF", "DELIVERY")
 STOKES = {"amg": "block AMG"}.get(os.environ.get("ASPECT_STOKES", ""), "default solver")   # ASPECT 'Stokes solver type': default (= block GMG here) or block AMG (PARAM_AUDIT 12.12)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 FREESLIP = os.environ.get("ASPECT_FREESLIP") == "1"
@@ -72,7 +72,7 @@ DT_OUT_YR = 5e6                           # keep dynamic topography every 5 Myr 
 VIZ_YR = float(os.environ.get("ASPECT_VIZ_YR", "5e7"))   # technical: a picture every 50 Myr for checking; diagnosis runs set less (PARAM_AUDIT 12.12)
 BETA = float(os.environ.get("ASPECT_BETA", "0.078"))   # entropy-viscosity beta: ASPECT's 3-D value (default 0.052 is the 2-D one; parameters.cc, E-1203-03, PARAM_AUDIT 12.12)
 VIZ_DIAG = os.environ.get("ASPECT_VIZ_DIAG") == "1"   # diagnosis: heating terms, strain rate, alpha and cp in the pictures, reduced to one row per cell (E-1203-03)
-AMR = int(os.environ.get("ASPECT_AMR", "0"))   # adaptive refinement levels above GLOBAL_REF, by the temperature criterion (E-1204-02, PARAM_AUDIT 12.12)
+AMR = int(os.environ.get("ASPECT_AMR", "0"))   # adaptive refinement levels above GLOBAL_REF, by the temperature criterion (E-1204-03, PARAM_AUDIT 12.12)
 AMR_EVERY, AMR_REFINE, AMR_COARSEN = 5, 0.95, 0.05   # ASPECT cookbook steinberger (steps between refinements, error fractions; PARAM_AUDIT 12.12)
 os.makedirs("results", exist_ok=True)
 R_B = R_TOP - TOP_DEPTH_KM * 1e3
