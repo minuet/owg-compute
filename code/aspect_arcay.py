@@ -41,8 +41,10 @@ T_PUSH_R = 1473.15                                # old plate pushed down to its
 # conventions and technical numbers (PARAM_AUDIT 11.21)
 C_CONV = 2.0
 ETA_MIN, ETA_MAX = 1e18, 1e25
+ETA_MAX_COOL = 1e23                               # cooling run: the lid only conducts heat; 1e23 keeps it rigid (E-1204-01)
 NX0, NY0, REF_LEVELS = 320, 80, 2                 # 6.9375 km base cells, 1.734 km where refined
 REF_X, REF_Z = (789.0, 1378.0), 125.0
+REF_X_COOL = (0.0, X_KM)                          # cooling run refined over the whole width: a coarse lid is weak (E-1204-01)
 PUSH_R_W = H_KM / NY0 / 2                         # km: half a base cell, the boundary nodes and the Q2 middle nodes
 NOISE_K, NOISE_SEED = 1.0, 0                      # cool mode: initial temperature noise that lets convection start
 DA_FINE, DA_FINE_KM, DA_COARSE_KM = 140.0, 1.0, 10.0   # depth-average zones
@@ -151,7 +153,8 @@ def prm(end_yr, wall_h, resume, info):
     zones = zones if zones[-1] >= H_KM else zones + [H_KM]
     pts = ";".join(f"{x * 1e3:g},{(H_KM - z) * 1e3:g}" for z in np.arange(PV_Z[0], PV_Z[1] + 1e-9, PV_Z[2])
                    for x in np.arange(PV_X[0], PV_X[1] + 1e-9, PV_X[2]))
-    ref_fn = f"if(x>={REF_X[0] * 1e3:g} && x<={REF_X[1] * 1e3:g} && H-y<={REF_Z * 1e3:g}, {REF_LEVELS}, 0)"
+    rx = REF_X_COOL if MODE == "cool" else REF_X
+    ref_fn = f"if(x>={rx[0] * 1e3:g} && x<={rx[1] * 1e3:g} && H-y<={REF_Z * 1e3:g}, {REF_LEVELS}, 0)"
     v_s = V_HALF / (MYR / 1e6)                                   # m/s
     if MODE == "cool":
         bc = "subsection Boundary velocity model\n  set Tangential velocity boundary indicators = left, right, bottom, top\nend\n"
@@ -298,7 +301,7 @@ subsection Material model
     set Strain rate convention factor = {C_CONV:g}
     set Stress convention factor = {K:g}
     set Minimum viscosity = {ETA_MIN:g}
-    set Maximum viscosity = {ETA_MAX:g}
+    set Maximum viscosity = {ETA_MAX_COOL if MODE == "cool" else ETA_MAX:g}
   end
 end
 subsection Gravity model
