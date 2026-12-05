@@ -74,10 +74,14 @@ SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
 ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
-            "ARC_TPOT_C", "ARC_T0")
+            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN")
+SPIN = os.environ.get("ARC_SPIN") == "1"            # spin-up (E-1205-09, PARAM_AUDIT 11.21): plates held still (push speed 0) and the
+                                                    # junction locked (no weak gouge, as fossil fracture zones, Sandwell & Schubert 1982)
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
 if MODE != "cool" and (TPOT_C or T0 != "cool"):
     TAG += f"_{T0}_tp{float(TPOT_C or T_POT - 273.15):g}"
+if SPIN:
+    TAG += "_spin"
 PROFILE = f"results/arcay_cool_k{K:g}.json"
 
 # machinery as tectonics/aspect_si2d.py (PARAM_AUDIT 11.17, 11.20)
@@ -182,14 +186,14 @@ def prm(end_yr, wall_h, resume, info):
         names = ["crust_y", "crust_o", "gouge"]
         a, b = (X_WZ - WZ_KM / 2) * 1e3, (X_WZ + WZ_KM / 2) * 1e3
         comp = [f"if(H-y<{HC_KM * 1e3:g} && x<{a:g}, 1, 0)", f"if(H-y<{HC_KM * 1e3:g} && x>{b:g}, 1, 0)",
-                f"if(H-y<{ZWZ * 1e3:g} && x>={a:g} && x<={b:g}, 1, 0)"]
+                "0" if SPIN else f"if(H-y<{ZWZ * 1e3:g} && x>={a:g} && x<={b:g}, 1, 0)"]
     zones = list(np.arange(0.0, DA_FINE + 1e-9, DA_FINE_KM)) + list(np.arange(DA_FINE + DA_COARSE_KM, H_KM + 1e-9, DA_COARSE_KM))
     zones = zones if zones[-1] >= H_KM else zones + [H_KM]
     pts = ";".join(f"{x * 1e3:g},{(H_KM - z) * 1e3:g}" for z in np.arange(PV_Z[0], PV_Z[1] + 1e-9, PV_Z[2])
                    for x in np.arange(PV_X[0], PV_X[1] + 1e-9, PV_X[2]))
     rx = REF_X_COOL if MODE == "cool" else REF_X
     ref_fn = f"if(x>={rx[0] * 1e3:g} && x<={rx[1] * 1e3:g} && H-y<={REF_Z * 1e3:g}, {REF_LEVELS}, 0)"
-    v_s = V_HALF / (MYR / 1e6)                                   # m/s
+    v_s = 0.0 if SPIN else V_HALF / (MYR / 1e6)                  # m/s
     if MODE == "cool":
         bc = "subsection Boundary velocity model\n  set Tangential velocity boundary indicators = left, right, bottom, top\nend\n"
         push = ""

@@ -40,7 +40,7 @@ import numpy as np
 A = "/tmp/aspect"; B = "/tmp/aspect-build"; D = os.environ.get("ASPECT_DIR", "/tmp/run"); OUT = f"{D}/output"
 LAT_REF = int(os.environ.get("ASPECT_LAT_REF", "5"))      # 6144 surface cells, ~290 km (as the speed test; PARAM_AUDIT 12.12)
 TOP_DZ_KM = float(os.environ.get("ASPECT_TOP_DZ_KM", "50"))  # layer thickness in the lithosphere (PARAM_AUDIT 12.12)
-GLOBAL_REF = int(os.environ.get("ASPECT_GLOBAL_REF", "3"))   # global refinements -> 4 multigrid levels, 288 coarse cells; 4 with TOP_DZ_KM 25 halves every layer at the same lateral cells (resolution test E-1205-01; PARAM_AUDIT 12.12)
+GLOBAL_REF = int(os.environ.get("ASPECT_GLOBAL_REF", "3"))   # global refinements -> 4 multigrid levels, 288 coarse cells; 4 with TOP_DZ_KM 25 halves every layer at the same lateral cells (resolution test E-1205-M1; PARAM_AUDIT 12.12)
 TOP_DEPTH_KM = TOP_DZ_KM * 2 ** GLOBAL_REF   # 400 km: >= thick continental lithosphere ~250 km (PARAM_AUDIT 12.12)
 T_SCRIPT = time.time()
 JOB_H = float(os.environ.get("ASPECT_JOB_H", "5.6"))   # technical: GitHub tool step 340 min = 5.67 h; Kaggle 11.5 (PARAM_AUDIT 12.12, segments)
