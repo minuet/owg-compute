@@ -26,7 +26,9 @@ T_POT = T_B - G_AD * H_KM                         # 1641.0 K: the adiabat extend
 TPOT_C = os.environ.get("ARC_TPOT_C")             # earth setup: mantle potential temperature, C (PARAM_AUDIT 11.21)
 if TPOT_C:
     T_POT = float(TPOT_C) + 273.15; T_B = T_POT + G_AD * H_KM
-T0 = os.environ.get("ARC_T0", "cool")             # initial plates: 'cool' (Arcay's cooling run) or 'halfspace' (earth fit)
+T0 = os.environ.get("ARC_T0", "cool")             # initial plates: 'cool' (Arcay's cooling run), 'halfspace' (earth fit),
+                                                  # 'fz' (halfspace plates cooled side by side since the ridge, PARAM_AUDIT 11.21)
+FZ_CFL = 0.2                                      # explicit 2D conduction step, dt = FZ_CFL dx^2 / kappa (stable below 0.25)
 RHO, ALPHA, CP, KAPPA = 3300.0, 3.5e-5, 971.0, 8e-7
 D0 = 9.20e-8                                      # W/m3
 E_M, E_C, VA = 465e3, 360e3, 1.7e-5
@@ -93,7 +95,7 @@ def adiabat(z_km):
 def column(prof, age):
     """geotherm of a plate of this age: the cooling run's horizontal mean, linear in time between outputs;
     ARC_T0=halfspace: half-space cooling of the adiabat, T = Ts + (Tad - Ts) erf(z / 2 sqrt(kappa t))"""
-    if T0 == "halfspace":
+    if T0 in ("halfspace", "fz"):
         from math import erf
         z = np.arange(0.0, H_KM + 1e-9, TAB_KM)
         e = np.array([erf(zz * 1e3 / (2 * math.sqrt(KAPPA * age * MYR))) for zz in z])
@@ -104,6 +106,24 @@ def column(prof, age):
     if not 0 <= w <= 1:
         raise SystemExit(f"age {age} Myr outside the cooling run ({t[0]}..{t[-1]} Myr)")
     return np.array(prof["depth_km"]), (1 - w) * T[i - 1] + w * T[i]
+
+
+def fz_field(x, z):
+    """fracture zone from plate history: when the boundary point left the ridge, the young side had age 0 (the adiabat
+    up to the surface) and the old side age AO - AY; both then cool together for AY Myr by 2D conduction (top Ts,
+    bottom the adiabat, insulated sides), so heat also flows across the boundary. Far from it the columns are the
+    half-space plates of AY and AO Myr."""
+    T = np.where(x[None, :] < X_WZ, adiabat(z)[:, None], np.interp(z, *column(None, AO - AY))[:, None])
+    T[0, :] = T_S
+    dx = TAB_KM * 1e3; dt = FZ_CFL * dx * dx / KAPPA; n = int(math.ceil(AY * MYR / dt)); dt = AY * MYR / n
+    c = KAPPA * dt / dx ** 2
+    for _ in range(n):
+        lap = np.zeros_like(T)
+        lap[1:-1, 1:-1] = T[2:, 1:-1] + T[:-2, 1:-1] + T[1:-1, 2:] + T[1:-1, :-2] - 4 * T[1:-1, 1:-1]
+        lap[1:-1, 0] = T[2:, 0] + T[:-2, 0] + 2 * T[1:-1, 1] - 4 * T[1:-1, 0]
+        lap[1:-1, -1] = T[2:, -1] + T[:-2, -1] + 2 * T[1:-1, -2] - 4 * T[1:-1, -1]
+        T += c * lap
+    return T
 
 
 def iso_depth(z, T, Tiso):
@@ -130,7 +150,7 @@ def write_inputs():
         zp, ty = column(prof, AY); _, to = column(prof, AO)
         ty, to = np.interp(z, zp, ty), np.interp(z, zp, to)
         w = np.clip((x - (X_WZ - TTW_KM / 2)) / TTW_KM, 0, 1)
-        T = ty[:, None] * (1 - w[None, :]) + to[:, None] * w[None, :]
+        T = fz_field(x, z) if T0 == "fz" else ty[:, None] * (1 - w[None, :]) + to[:, None] * w[None, :]
         p_l, p_r = lithostatic(z, ty), lithostatic(z, to)
         p_l += p_r[-1] - p_l[-1]       # isostatic: equal at the box base, the young side's excess at the top (PARAM_AUDIT 11.21)
         off = float(p_r[-1] - lithostatic(z, ty)[-1]) / 1e6
