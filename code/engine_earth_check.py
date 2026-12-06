@@ -5,7 +5,7 @@ Also counts ocean pockets enclosed by continental crust (RULES C2, 2026-10-31): 
 (Müller 2022 continents at 0 Ma) on the same grid, to tell numerical gaps from real basins. CLOSE_POCKETS=<cells>
 runs the engine's close_pockets(<cells>) every 2 Myr, as the planet generator does.
 
-Usage: .venv/bin/python planet-history-sim/tectonics/engine_earth_check.py [n_points] [start_ma]
+Usage: .venv/bin/python planet-generation/tectonics/engine_earth_check.py [n_points] [start_ma]
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import os

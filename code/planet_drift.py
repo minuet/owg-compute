@@ -1,7 +1,7 @@
 """Plate-drift movie page: continental crust over the last 200 Myr, coloured by plate, so the user can watch the continents
 split and drift (user 2026-10-29: "看不出这是板块漂移形成的"). Reads the coarse run's replay_record.npz (conts/maps per Myr).
 
-Usage: .venv/bin/python planet-history-sim/tectonics/planet_drift.py <out.html> seed [seed ...]"""
+Usage: .venv/bin/python planet-generation/tectonics/planet_drift.py <out.html> seed [seed ...]"""
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import io, base64, json, sys, numpy as np
 sys.path.insert(0, ".")

@@ -3,7 +3,7 @@
 Run on the published Earth model first: it should pass, which shows the checks are right,
 and its measured values fill in the "待定" thresholds. The same checks then run on our planet.
 
-Usage: .venv/bin/python planet-history-sim/tectonics/plate_checks.py [step_myr] [max_age]
+Usage: .venv/bin/python planet-generation/tectonics/plate_checks.py [step_myr] [max_age]
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, sys, time

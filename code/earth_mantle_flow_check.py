@@ -8,7 +8,7 @@ alone and compared with the model's motions, both without net rotation:
   - global correlation of the velocity fields (LBR98: 0.7-0.9 for the Cenozoic)
   - the scale that matches the speeds (gives the upper-mantle viscosity; LBR98: 4-6 x 10^20 Pa s)
   - per plate (>= 1 % of the surface): direction cosine and RMS speed, separately for continental (> 50 %) plates
-Usage: .venv/bin/python planet-history-sim/tectonics/earth_mantle_flow_check.py [times_Ma comma-separated] [n_points]   (Kaggle: HC)
+Usage: .venv/bin/python planet-generation/tectonics/earth_mantle_flow_check.py [times_Ma comma-separated] [n_points]   (Kaggle: HC)
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, json, math, time

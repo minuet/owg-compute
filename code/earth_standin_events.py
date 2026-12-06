@@ -13,7 +13,7 @@ Event types (all from the model's own geometry, the same definitions at every ag
                    are no longer both continental (normally breakup: ocean floor between them) or opening stops.
   collision        continental convergence: as rift, closing faster than CONV_M_YR.
   plate_birth / plate_death   a plate ID first / last present in the stand-in plate_id grids.
-Usage: .venv/bin/python planet-history-sim/common/earth_standin_events.py   (after earth_standin.py; a few minutes)
+Usage: .venv/bin/python planet-generation/common/earth_standin_events.py   (after earth_standin.py; a few minutes)
 """
 import csv, json, math, time
 from collections import defaultdict

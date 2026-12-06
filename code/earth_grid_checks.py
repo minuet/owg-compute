@@ -8,7 +8,7 @@ Earth model's seafloor age grids from 250 Ma; then every 10 Myr from 200 Ma to n
 plate ids (resolved topologies), continental crust (continent polygons reconstructed), seafloor age (nearest age-grid
 value), motions (stage rotations t+1 -> t, mantle frame), and check_state with Earth's radius.
 Output: results/earth_grid_checks.json (per step + p10-p90 bands of the A8 and other quantities).
-Usage: .venv/bin/python planet-history-sim/tectonics/earth_grid_checks.py [grid_spacing_deg] [max_time_Ma]   (runs on Kaggle: heavy)
+Usage: .venv/bin/python planet-generation/tectonics/earth_grid_checks.py [grid_spacing_deg] [max_time_Ma]   (runs on Kaggle: heavy)
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, glob, json, logging, math, re, shutil

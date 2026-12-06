@@ -1,6 +1,6 @@
 """3D globe preview page (rotatable, climate-coloured) for generated planets, for the user to judge the look (RULES.md B9b).
 
-Usage: .venv/bin/python planet-history-sim/requirements_check/planet_preview.py <out.html> <terrain name> ...
+Usage: .venv/bin/python planet-generation/requirements_check/planet_preview.py <out.html> <terrain name> ...
 Terrain: topography/terrain.py output (terrain_io); look.json / migration.json in the terrain folder are shown if present.
 Template: preview_template.html. (The rifted-margin colouring of the force-model era needs conjugate pairs from the plate
 history and is not drawn until conjugate_check.py is rewired.)"""

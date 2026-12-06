@@ -14,7 +14,7 @@ so both programs describe the same spots. Large igneous provinces and hotspot tr
 Output results/landform/lithology_<delivery>/record.nc. Numbers: PARAM_AUDIT 12.6. Earth check against GLiM:
 landform/diag/lithology_earth_check.py (E-1129-D06).
 
-Usage: .venv/bin/python planet-history-sim/landform/lithology.py [delivery folder]   (after volcanoes.py and vertical_motion.py)
+Usage: .venv/bin/python planet-generation/landform/lithology.py [delivery folder]   (after volcanoes.py and vertical_motion.py)
 """
 import csv, json, math, sys, time
 from pathlib import Path

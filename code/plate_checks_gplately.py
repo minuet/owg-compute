@@ -1,6 +1,6 @@
 """Checks that use GPlately's published tools (RULES.md A4 cross-check, A8 trench migration).
 
-Usage: .venv/bin/python planet-history-sim/tectonics/plate_checks_gplately.py [step_myr] [max_age]
+Usage: .venv/bin/python planet-generation/tectonics/plate_checks_gplately.py [step_myr] [max_age]
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, sys, logging

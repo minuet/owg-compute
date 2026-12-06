@@ -6,7 +6,7 @@ Land pieces are joined when their nearest points are within the crossing distanc
 Checked at present sea level and at the glacial low stand (-120 m, RULES.md A22: migration happens through glacial
 cycles); B7 passes if a start passes at either sea level. Both results are reported.
 
-Usage: .venv/bin/python planet-history-sim/requirements_check/migration_check.py <terrain name> [<start_lat> <start_lon>]
+Usage: .venv/bin/python planet-generation/requirements_check/migration_check.py <terrain name> [<start_lat> <start_lon>]
 Without a start, every story start in the terrain folder's screen.json (planet_screen.py) is tried and the best one is kept.
 Terrain: topography/terrain.py output on its own nodes (terrain_io); cells without a height count as sea.
 """

@@ -7,7 +7,7 @@ Inputs: results/earth_check_results.json (plate_checks.py 10 1000); results/eart
 the planet's own check algorithm run on the Earth model, so the A8 trench band is measured the same way as the planet -
 2026-10-31: GPlately's trench tool on labelled trenches gave 62% retreating for today's Earth, the planet algorithm 77%). Output: results/earth_reference.json, read by planet_checks.verdict.
 
-Usage: .venv/bin/python planet-history-sim/tectonics/earth_reference.py
+Usage: .venv/bin/python planet-generation/tectonics/earth_reference.py
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json

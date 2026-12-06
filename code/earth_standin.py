@@ -4,7 +4,7 @@ results/tectonics/earth_standin/, so the geology and surface layers can be built
 own plate history exists. Earth's geography is only a test input here, never planet geography (CLAUDE.md).
 Numbers are registered in docs/PARAM_AUDIT.md 12.1.
 
-Usage: .venv/bin/python planet-history-sim/common/earth_standin.py [t_max_ma]   (default 1000; a small value = smoke test)
+Usage: .venv/bin/python planet-generation/common/earth_standin.py [t_max_ma]   (default 1000; a small value = smoke test)
 """
 import csv, json, math, os, sys, time
 from datetime import date

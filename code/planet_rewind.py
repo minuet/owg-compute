@@ -7,7 +7,7 @@ Earth reference (PIPELINE principle 3: a display method is first tried on Earth)
 continental crust (Müller et al. 2022 continents + present land) rewound to 200 Ma (Pangea) by the published rotations,
 with exactly the same drawing, so the planets can be compared with a supercontinent that really existed.
 
-Usage: .venv/bin/python planet-history-sim/tectonics/planet_rewind.py <out.html> [earth] seed [seed ...]"""
+Usage: .venv/bin/python planet-generation/tectonics/planet_rewind.py <out.html> [earth] seed [seed ...]"""
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import io, base64, json, sys, numpy as np
 sys.path.insert(0, ".")

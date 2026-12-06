@@ -20,7 +20,7 @@ covering >= 1% of the surface are listed. On a grid of the planet's cell size, w
   - orthogonal convergence rate where ocean sinks (length-weighted quantiles)
   - Panthalassa at 190 Ma: where its large oceanic plates meet (triple junction cells) and the angle from there to the
     centre of the continental crust (Pangea)
-Usage: .venv/bin/python planet-history-sim/tectonics/earth_ocean_plate_stats.py  ->  results/earth_ocean_plate_stats.json
+Usage: .venv/bin/python planet-generation/tectonics/earth_ocean_plate_stats.py  ->  results/earth_ocean_plate_stats.json
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math

@@ -3,7 +3,7 @@ continental crust (1 on crust, 0 elsewhere) of Pangea at 200 Ma (Müller et al. 
 earth_pangea_stats.py) and of today's continents, expanded in real spherical harmonics to degree LMAX; power per degree
 C_l = sum_m a_lm^2 / (2l + 1). Used to set the statistics of the planet's starting supercontinent outline (replacing the
 unsourced wave amplitudes of planet_m1.outline_score) and to check it.
-Output: results/earth_pangea_spectrum.json.  Usage: .venv/bin/python planet-history-sim/tectonics/earth_pangea_spectrum.py"""
+Output: results/earth_pangea_spectrum.json.  Usage: .venv/bin/python planet-generation/tectonics/earth_pangea_spectrum.py"""
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math
 import numpy as np

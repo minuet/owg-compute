@@ -3,7 +3,7 @@ relative opening speed at each conjugate margin, distance of the relative stage 
 stage pole turns from one 10 Myr stage to the next, and the absolute (mantle-frame) speed of Africa, the piece left over
 the upwelling. These measured values set the rule-based continental motions of the planet generator (PARAM_AUDIT.md).
 
-Usage: .venv/bin/python planet-history-sim/tectonics/earth_breakup_stats.py   -> results/earth_breakup_stats.json
+Usage: .venv/bin/python planet-generation/tectonics/earth_breakup_stats.py   -> results/earth_breakup_stats.json
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math

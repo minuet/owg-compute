@@ -10,7 +10,7 @@ dynamic topography (Müller 2008 includes sediments and LIPs).
 Input only through common/handoff.py, so the same code runs on the Earth stand-in and on the planet's delivery.
 Numbers: PARAM_AUDIT.md 12.3. Earth check (E-1129-D03): S(80 Ma) within Müller 2008's 85-270 m (best estimate 170 m).
 
-Usage: .venv/bin/python planet-history-sim/topography/sea_level.py [delivery folder]   (default: results/tectonics/earth_standin)
+Usage: .venv/bin/python planet-generation/topography/sea_level.py [delivery folder]   (default: results/tectonics/earth_standin)
        -> results/topography/sea_level_<delivery name>.json
 """
 import json, sys

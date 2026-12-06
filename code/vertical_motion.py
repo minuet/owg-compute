@@ -26,7 +26,7 @@ lat_t (position at t), crust (code at t), elev_rel_sea_m; per time sea_level_m; 
 (between the two youngest snapshots that both have a height). summary.json: what was available at which times.
 Numbers: PARAM_AUDIT 12.5. Earth check: topography/diag/vertical_motion_earth_check.py (E-1129-D05).
 
-Usage: .venv/bin/python planet-history-sim/topography/vertical_motion.py [delivery folder]
+Usage: .venv/bin/python planet-generation/topography/vertical_motion.py [delivery folder]
 """
 import json, math, sys, time
 from pathlib import Path

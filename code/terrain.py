@@ -27,7 +27,7 @@ Output results/topography/terrain_<delivery>/terrain_<t>Ma.nc (elev_m relative t
 summary.json (components missing at each time, sea-level shift, hypsometry). Numbers: PARAM_AUDIT 12.7.
 Earth check: topography/diag/terrain_earth_check.py (E-1129-D07).
 
-Usage: .venv/bin/python planet-history-sim/topography/terrain.py <ocean_fraction> [delivery folder] [t_ma ...]   (default 0 Ma)
+Usage: .venv/bin/python planet-generation/topography/terrain.py <ocean_fraction> [delivery folder] [t_ma ...]   (default 0 Ma)
 """
 import json, math, sys, time
 from pathlib import Path

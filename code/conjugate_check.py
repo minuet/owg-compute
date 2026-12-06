@@ -17,7 +17,7 @@ ocean or stopped) and its two sides are on different landmasses today. A18 count
 thresholds: the force-model version used 1000 km, 500 km and 70 % without a derivation (PARAM_AUDIT 12.7); the numbers are
 listed for the user to judge with the preview.
 
-Usage: .venv/bin/python planet-history-sim/requirements_check/conjugate_check.py [terrain name]   (default earth_standin; needs
+Usage: .venv/bin/python planet-generation/requirements_check/conjugate_check.py [terrain name]   (default earth_standin; needs
 topography/volcanoes.py and landform/lithology.py on the same delivery; writes conjugates.json into the terrain folder)
 """
 import csv, json, sys

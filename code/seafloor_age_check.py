@@ -1,7 +1,7 @@
 """Seafloor age check (RULES.md A11) with GPlately's SeafloorGrid (tracer-based seafloor age algorithm).
 
 Builds present-day seafloor ages from the plate model, then reports the age statistics.
-Usage: .venv/bin/python planet-history-sim/tectonics/seafloor_age_check.py [max_time] [grid_spacing_deg]
+Usage: .venv/bin/python planet-generation/tectonics/seafloor_age_check.py [max_time] [grid_spacing_deg]
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, logging, glob

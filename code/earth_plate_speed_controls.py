@@ -15,7 +15,7 @@ Per plate and time: area, continental share, RMS speed, and the lengths of its o
    on log(speed + 0.1 cm/yr) for each k on a grid; k chosen by the smallest residual; the 0.1 only keeps log finite). Fitted on 200-100 Ma and tested on 100-0 Ma and the
    reverse (the coefficients must not depend on the period), then on all. Scores: correlation of predicted and real
    speed (log) for all plates and for continental (> 50%) plates.
-Usage: .venv/bin/python planet-history-sim/tectonics/earth_plate_speed_controls.py [step_Myr] [t_max]  ->  results/earth_plate_speed_controls.json
+Usage: .venv/bin/python planet-generation/tectonics/earth_plate_speed_controls.py [step_Myr] [t_max]  ->  results/earth_plate_speed_controls.json
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import sys, json, time

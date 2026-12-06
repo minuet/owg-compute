@@ -11,7 +11,7 @@ Each row: time, position then, plate, position today (rotated with that plate) a
 today (continental crust today, or ocean floor today at least as old as the volcano). Not decided here: individual
 volcano positions and types (stratovolcano, shield ...) -- that is terrain work; Earth densities are given in the
 Earth check for it. Input only through common/handoff.py. Numbers: PARAM_AUDIT.md 12.4. Evidence: E-1129-D04.
-Usage: .venv/bin/python planet-history-sim/topography/volcanoes.py [delivery folder] -> results/topography/volcanoes_<name>/
+Usage: .venv/bin/python planet-generation/topography/volcanoes.py [delivery folder] -> results/topography/volcanoes_<name>/
 """
 import csv, json, math, sys, time
 from collections import defaultdict

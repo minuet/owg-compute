@@ -27,7 +27,9 @@ TPOT_C = os.environ.get("ARC_TPOT_C")             # earth setup: mantle potentia
 if TPOT_C:
     T_POT = float(TPOT_C) + 273.15; T_B = T_POT + G_AD * H_KM
 T0 = os.environ.get("ARC_T0", "cool")             # initial plates: 'cool' (Arcay's cooling run), 'halfspace' (earth fit),
-                                                  # 'fz' (halfspace plates cooled side by side since the ridge, PARAM_AUDIT 11.21)
+                                                  # 'fz' (halfspace plates cooled side by side since the ridge, PARAM_AUDIT 11.21),
+                                                  # 'file' (results/<ARC_T0_FILE>: a spin-up's end state, tectonics/arcay_t_from_viz.py, E-1205-14)
+T0_FILE = os.environ.get("ARC_T0_FILE", "")
 FZ_CFL = 0.2                                      # explicit 2D conduction step, dt = FZ_CFL dx^2 / kappa (stable below 0.25)
 RHO, ALPHA, CP, KAPPA = 3300.0, 3.5e-5, 971.0, 8e-7
 D0 = 9.20e-8                                      # W/m3
@@ -74,7 +76,7 @@ SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
 ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
-            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN")
+            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE")
 SPIN = os.environ.get("ARC_SPIN") == "1"            # spin-up (E-1205-09, PARAM_AUDIT 11.21): plates held still (push speed 0) and the
                                                     # junction locked (no weak gouge, as fossil fracture zones, Sandwell & Schubert 1982)
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
@@ -151,10 +153,18 @@ def write_inputs():
         T[0, :] = T_S
     else:
         prof = json.load(open(PROFILE)) if T0 == "cool" else {"times_myr": [None, None]}
-        zp, ty = column(prof, AY); _, to = column(prof, AO)
-        ty, to = np.interp(z, zp, ty), np.interp(z, zp, to)
-        w = np.clip((x - (X_WZ - TTW_KM / 2)) / TTW_KM, 0, 1)
-        T = fz_field(x, z) if T0 == "fz" else ty[:, None] * (1 - w[None, :]) + to[:, None] * w[None, :]
+        if T0 == "file":               # the plates' columns (tractions, push depth): median over the PUSH_L_X wide zone at
+            f = np.load(f"results/{T0_FILE}")   # each side, which skips the ~10 km cold edge column at the open wall (E-1205-15)
+            if f["T"].shape != (len(z), len(x)) or not (np.allclose(f["x_km"], x) and np.allclose(f["z_km"], z)):
+                raise SystemExit(f"{T0_FILE}: grid differs from the {TAB_KM:g} km table")
+            T = f["T"].astype(float)
+            ty, to = np.median(T[:, x <= PUSH_L_X], axis=1), np.median(T[:, x >= X_KM - PUSH_L_X], axis=1)
+            info["t0_file"] = {"name": T0_FILE, "model_yr": float(f["model_yr"]), "step": int(f["step"])}
+        else:
+            zp, ty = column(prof, AY); _, to = column(prof, AO)
+            ty, to = np.interp(z, zp, ty), np.interp(z, zp, to)
+            w = np.clip((x - (X_WZ - TTW_KM / 2)) / TTW_KM, 0, 1)
+            T = fz_field(x, z) if T0 == "fz" else ty[:, None] * (1 - w[None, :]) + to[:, None] * w[None, :]
         p_l, p_r = lithostatic(z, ty), lithostatic(z, to)
         p_l += p_r[-1] - p_l[-1]       # isostatic: equal at the box base, the young side's excess at the top (PARAM_AUDIT 11.21)
         off = float(p_r[-1] - lithostatic(z, ty)[-1]) / 1e6
@@ -163,7 +173,7 @@ def write_inputs():
                 f.write(f"# POINTS: {len(z)}\n# y pressure\n")
                 for zz, pp in zip(z[::-1], p[::-1]):            # ascending y = H - depth
                     f.write(f"{(H_KM - zz) * 1e3:.0f} {pp:.6g}\n")
-        info = {"z1250_young_km": iso_depth(z, ty, 1523.15), "z1250_old_km": iso_depth(z, to, 1523.15),
+        info |= {"z1250_young_km": iso_depth(z, ty, 1523.15), "z1250_old_km": iso_depth(z, to, 1523.15),
                 "z1200_old_km": iso_depth(z, to, T_PUSH_R), "z600C_young_km": iso_depth(z, ty, 873.15),
                 "z600C_old_km": iso_depth(z, to, 873.15), "profile_times_myr": [prof["times_myr"][0], prof["times_myr"][-1]]}
         info["zTT_km"] = (info["z1250_young_km"] + info["z1250_old_km"]) / 2

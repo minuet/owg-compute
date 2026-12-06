@@ -10,7 +10,7 @@ priority flood). The wave amplitudes per frequency band are found by iterating A
 over the band's degrees, averaged over N_REAL realisations, at Pangea's crust share (35.2%), until the indicator spectrum
 matches Pangea's within TOL. The fitted amplitudes are a property of the random field and are used at the planet's own
 crust share. Output: results/supercontinent_spectrum_fit.json.
-Usage (Kaggle, ~1 h): .venv/bin/python planet-history-sim/tectonics/supercontinent_spectrum_fit.py"""
+Usage (Kaggle, ~1 h): .venv/bin/python planet-generation/tectonics/supercontinent_spectrum_fit.py"""
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math, heapq, time
 import numpy as np
