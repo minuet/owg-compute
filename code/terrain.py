@@ -11,23 +11,23 @@ reference relations, by the crust type at the cell:
   ocean (code named 大洋...)   -(GDH1(age) - sediment shallowing(min(GlobSed thickness(age, lat), SED_MAX_M)))
                                (RULES A12; common/ocean_depth.py)
   other crust types           Earth's median elevation for the crustal thickness (CRUST1.0 curve,
-                               results/surface/crust_elevation_curve.json, RULES A21; Airy isostasy depends on density
+                               results/topography/crust_elevation_curve.json, RULES A21; Airy isostasy depends on density
                                ratios only, so it carries over to the planet)
   trenches                    ocean cells of the subducting plate (plate_id grid) within TRENCH_W_KM of a trench sample
                                (subduction table) deepened by TRENCH_DEEP_M * (1 - d / TRENCH_W_KM)
   everything                  + dynamic_topography when delivered
 Sea level: today the level that leaves `ocean_fraction` of the surface under water (a planet setting, SETTINGS.md;
-RULES A20). At time t the long-term change of geology/sea_level.py (GDH1 curve, results/geology/sea_level_<delivery>.json)
-is applied as in geology/vertical_motion.py: continents - S(t), ocean floor - (d0 - D(t)).
+RULES A20). At time t the long-term change of topography/sea_level.py (GDH1 curve, results/topography/sea_level_<delivery>.json)
+is applied as in topography/vertical_motion.py: continents - S(t), ocean floor - (d0 - D(t)).
 Not here (other layers or still missing): erosion and deposition (shelves, coastal plains, sediment fill of closed
 basins: hydro and later surface processes), hotspot swells and plateaus (need the plume table), the thermal state of
 rifted lithosphere (rift flanks, post-rift subsidence).
 
-Output results/surface/terrain_<delivery>/terrain_<t>Ma.nc (elev_m relative to the sea of t, crust code) and
+Output results/topography/terrain_<delivery>/terrain_<t>Ma.nc (elev_m relative to the sea of t, crust code) and
 summary.json (components missing at each time, sea-level shift, hypsometry). Numbers: PARAM_AUDIT 12.7.
-Earth check: surface/diag/terrain_earth_check.py (E-1129-D07).
+Earth check: topography/diag/terrain_earth_check.py (E-1129-D07).
 
-Usage: .venv/bin/python planet-history-sim/surface/terrain.py <ocean_fraction> [delivery folder] [t_ma ...]   (default 0 Ma)
+Usage: .venv/bin/python planet-history-sim/topography/terrain.py <ocean_fraction> [delivery folder] [t_ma ...]   (default 0 Ma)
 """
 import json, math, sys, time
 from pathlib import Path
@@ -42,7 +42,7 @@ from ocean_depth import gdh1, sediment_thickness, sediment_shallowing
 SED_MAX_M = 1300.0       # GlobSed analytical model fitted on open-ocean sediment < 1.3 km (Straume et al. 2019; PARAM_AUDIT 12.7)
 TRENCH_DEEP_M = 3500.0   # trenches 3-4 km below the adjacent floor (Kearey, Klepeis & Vine 2009; PARAM_AUDIT 12.7)
 TRENCH_W_KM = 80.0       # trench 50-100 km wide (same source); deepening over this distance from the axis
-CURVE = json.loads((res("surface") / "crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
+CURVE = json.loads((res("topography") / "crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
 
 
 def elevation_from_thickness(th_m):
@@ -56,7 +56,7 @@ def area_weights(lat, nlon):
 
 
 def hypsometry(elev, w, lat):
-    """Area-weighted terrain statistics (same quantities as results/surface/earth_hypsometry.json)."""
+    """Area-weighted terrain statistics (same quantities as results/topography/earth_hypsometry.json)."""
     ok = np.isfinite(elev)
     land, ocean = ok & (elev > 0), ok & (elev <= 0)
     noant = land & (lat[:, None] * np.ones_like(elev) > -60)
@@ -131,12 +131,12 @@ def main():
     times = [float(a) for a in sys.argv[3:]] or [0.0]
     d = Delivery(folder)
     t0 = time.time()
-    out = res("surface") / f"terrain_{folder.name}"
+    out = res("topography") / f"terrain_{folder.name}"
     out.mkdir(parents=True, exist_ok=True)
     lon, lat, code0, h0, oc0, rep0 = raw_heights(d, 0.0)
     w0 = area_weights(lat, len(lon))
     shift0, miss0 = present_shift(h0, w0, frac)
-    slf = res("geology") / f"sea_level_{folder.name}.json"
+    slf = res("topography") / f"sea_level_{folder.name}.json"
     curve = json.loads(slf.read_text())["curves"]["GDH1"] if slf.exists() else []
     tl = np.array([r["t_ma"] for r in curve]); d0 = curve[0]["mean_depth_m"] if curve else np.nan
     summ = {"delivery": folder.name, "ocean_fraction": frac, "present_sea_level_in_reference_m": round(shift0, 1),

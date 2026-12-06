@@ -2,19 +2,19 @@
 What the plate history decides about rocks is where and when igneous and metamorphic rocks were made; which of them
 are at the surface today also depends on erosion and sediment cover (surface layer, needs vertical motion and climate),
 so this program records formation, not exposure:
-  arc        an arc front (geology/volcanoes arc.csv) within BELT_KM at time t: arc volcanic and plutonic rocks
+  arc        an arc front (topography/volcanoes arc.csv) within BELT_KM at time t: arc volcanic and plutonic rocks
   rift       a continental rift sample (volcanoes rift.csv) within BELT_KM: rift volcanics, rift basins
   collision  a closing continental boundary (both sides continental, closing faster than CONV_M_YR, as the event list)
              within SIDE_KM: regional metamorphism, crustal melting
   craton     inside a delivered craton outline today: old crystalline basement
 For each type: the youngest and the oldest snapshot with the record and the number of snapshots. Points and their
-positions at each snapshot are those of geology/vertical_motion.py (today's grid carried back with the static polygons),
+positions at each snapshot are those of topography/vertical_motion.py (today's grid carried back with the static polygons),
 so both programs describe the same spots. Large igneous provinces and hotspot tracks need their outlines / plume table
 (stand-in lacks both) and are not recorded yet.
-Output results/geology/lithology_<delivery>/record.nc. Numbers: PARAM_AUDIT 12.6. Earth check against GLiM:
-geology/diag/lithology_earth_check.py (E-1129-D06).
+Output results/landform/lithology_<delivery>/record.nc. Numbers: PARAM_AUDIT 12.6. Earth check against GLiM:
+landform/diag/lithology_earth_check.py (E-1129-D06).
 
-Usage: .venv/bin/python planet-history-sim/geology/lithology.py [delivery folder]   (after volcanoes.py and vertical_motion.py)
+Usage: .venv/bin/python planet-history-sim/landform/lithology.py [delivery folder]   (after volcanoes.py and vertical_motion.py)
 """
 import csv, json, math, sys, time
 from pathlib import Path
@@ -38,11 +38,11 @@ def main():
     d = Delivery(folder)
     R = d.radius_m / 1e3
     t0 = time.time()
-    h = netCDF4.Dataset(res("geology") / f"vertical_motion_{folder.name}/history.nc")
+    h = netCDF4.Dataset(res("topography") / f"vertical_motion_{folder.name}/history.nc")
     times = [float(t) for t in h["time"][:]]
     lat1, lon1 = np.asarray(h["lat"][:]), np.asarray(h["lon"][:])
     shape = (len(lat1), len(lon1))
-    vol = res("geology") / f"volcanoes_{folder.name}"
+    vol = res("topography") / f"volcanoes_{folder.name}"
     rows = {k: list(csv.DictReader(open(vol / f"{k}.csv"))) for k in ("arc", "rift")}
     by_t = {k: {} for k in rows}
     for k, rr in rows.items():
@@ -80,7 +80,7 @@ def main():
     if d.has("cratons"):
         part = pygplates.PlatePartitioner(pygplates.FeatureCollection(str(d.path("cratons"))), rot, 0.0)
         craton = np.array([part.partition_point(pygplates.PointOnSphere(*p)) is not None for p in x0], np.int8)
-    out = res("geology") / f"lithology_{folder.name}"
+    out = res("landform") / f"lithology_{folder.name}"
     out.mkdir(parents=True, exist_ok=True)
     with netCDF4.Dataset(out / "record.nc", "w") as f:
         f.createDimension("lat", shape[0]); f.createDimension("lon", shape[1])

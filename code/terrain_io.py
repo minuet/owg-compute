@@ -1,4 +1,4 @@
-"""Read the terrain of surface/terrain.py (results/surface/terrain_<delivery>/terrain_<t>Ma.nc) for the surface programs
+"""Read the terrain of topography/terrain.py (results/topography/terrain_<delivery>/terrain_<t>Ma.nc) for the surface programs
 (climate screening, look, fit, migration, preview), so they all take a terrain name instead of the force model's seed
 folders (HANDOFF_DOWNSTREAM step 2).
 
@@ -18,7 +18,7 @@ from sphere import xyz, lookup
 
 def folder(name):
     p = Path(name)
-    return p if p.is_dir() else res("surface") / f"terrain_{name}"
+    return p if p.is_dir() else res("topography") / f"terrain_{name}"
 
 
 def load(name, t=0.0):
@@ -37,8 +37,8 @@ def on_cells(T, lat_deg, lon_deg, var="elev"):
 
 
 def rift_xyz(T):
-    """Active continental rift samples at time t from the geology volcano list (results/geology/volcanoes_<name>/rift.csv)."""
-    f = res("geology") / f"volcanoes_{T['name']}" / "rift.csv"
+    """Active continental rift samples at time t from the geology volcano list (results/topography/volcanoes_<name>/rift.csv)."""
+    f = res("topography") / f"volcanoes_{T['name']}" / "rift.csv"
     if not f.exists():
         return None
     rows = [r for r in csv.DictReader(open(f)) if float(r["time_ma"]) == T["t"]]

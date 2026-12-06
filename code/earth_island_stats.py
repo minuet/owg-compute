@@ -8,7 +8,7 @@ equal-area Earth cells of the same area. Oceanic crust = outside the continental
      Sleep 1990 catalogues; positions to ~1 deg, enough for a 500 km radius)
 For each: cell count, share of cells whose mean is above sea level, land area (ETOPO5 pixels above 0) and the
 quantiles of the cell-mean elevation (used by planet_terrain.py to give the planet the same distribution).
-Output: results/earth_island_stats.json.  Usage: .venv/bin/python planet-history-sim/surface/earth_island_stats.py"""
+Output: results/earth_island_stats.json.  Usage: .venv/bin/python planet-history-sim/topography/earth_island_stats.py"""
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, math
 import numpy as np
@@ -87,7 +87,7 @@ def main():
            "oceanic_all": stats(oceanic), "oceanic_other": stats(oceanic & ~arc & ~near_hs)}
     for k_ in ("island_arc_belt", "hotspot_500km", "oceanic_other"):
         out[k_]["share_of_earth_land"] = out[k_]["land_area_km2"] / all_land
-    (res("surface") / "earth_island_stats.json").write_text(json.dumps(out, indent=1))
+    (res("topography") / "earth_island_stats.json").write_text(json.dumps(out, indent=1))
     for k_ in ("island_arc_belt", "hotspot_500km", "oceanic_other", "oceanic_all"):
         s = out[k_]
         print(f"{k_:16s} cells {s['cells']:6d}  cell mean > 0: {s['cell_mean_above_sea_frac']*100:5.2f}%  land area "

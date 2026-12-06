@@ -1,4 +1,4 @@
-"""Small sphere helpers shared by the downstream layers (moved here from geology/volcanoes.py, 2026-11-29)."""
+"""Small sphere helpers shared by the downstream layers (moved here from topography/volcanoes.py, 2026-11-29)."""
 import numpy as np
 
 

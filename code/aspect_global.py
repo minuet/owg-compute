@@ -53,14 +53,15 @@ EXPENSIVE = int(os.environ.get("ASPECT_EXPENSIVE", "1000"))   # ASPECT default; 
 NET_TIMEOUT_S = 900                       # technical: give up and retry a hung apt-get or git clone (as aspect_si2d.py, PARAM_AUDIT 11.17)
 PACK_POLL_S, PACK_SETTLE_S = 30, 20       # technical: as aspect_si2d.py (PARAM_AUDIT 11.17)
 ENV_KEYS = ("ASPECT_NP", "ASPECT_LAT_REF", "ASPECT_TOP_DZ_KM", "ASPECT_JOB_H", "ASPECT_STOKES", "ASPECT_CFL", "ASPECT_TOL", "ASPECT_CHEAP", "ASPECT_EXPENSIVE",
-            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "ASPECT_BETA", "ASPECT_AMR", "ASPECT_GLOBAL_REF", "DELIVERY")
+            "ASPECT_END_MYR", "ASPECT_RESTART_URL", "ASPECT_FREESLIP", "ASPECT_VIZ_YR", "ASPECT_VIZ_DIAG", "ASPECT_BETA", "ASPECT_AMR", "ASPECT_GLOBAL_REF", "ASPECT_MESH_DEPTHS_KM", "DELIVERY")
 STOKES = {"amg": "block AMG"}.get(os.environ.get("ASPECT_STOKES", ""), "default solver")   # ASPECT 'Stokes solver type': default (= block GMG here) or block AMG (PARAM_AUDIT 12.12)
 SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 FREESLIP = os.environ.get("ASPECT_FREESLIP") == "1"
 STEPS = int(os.environ.get("ASPECT_STEPS", "5"))
 NP = int(os.environ.get("ASPECT_NP", "4"))   # MPI processes = physical cores, one per core (PARAM_AUDIT 12.12, Modal run)
 DELIVERY = os.environ.get("DELIVERY", "earth_standin")
-TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_amg" if "AMG" in STOKES else "") + ("_smoke" if SMOKE else "") + ("_freeslip" if FREESLIP else "")
+MESH_DEPTHS_KM = os.environ.get("ASPECT_MESH_DEPTHS_KM", "")   # e.g. "400,1200,2045": coarse radial boundaries (km depth), each coarse layer refined GLOBAL_REF times
+TAG = f"aspect_global_l{LAT_REF}_top{TOP_DZ_KM:g}km" + ("_r" + MESH_DEPTHS_KM.replace(",", "-") if MESH_DEPTHS_KM else "") + ("_amg" if "AMG" in STOKES else "") + ("_smoke" if SMOKE else "") + ("_freeslip" if FREESLIP else "")
 R_CMB, R_TOP = 3481000.0, 6371000.0       # PREM core-mantle boundary and surface (cookbook steinberger)
 T_TOP, T_CMB = 273.0, 3773.0              # cookbook steinberger
 T_ADIABAT = 1613.0                        # cookbook steinberger: adiabatic surface temperature
@@ -77,7 +78,9 @@ AMR_EVERY, AMR_REFINE, AMR_COARSEN = 5, 0.95, 0.05   # ASPECT cookbook steinberg
 os.makedirs("results", exist_ok=True)
 R_B = R_TOP - TOP_DEPTH_KM * 1e3
 R_LIST = [(R_CMB + R_B) / 2, R_B]   # coarse radial splits; refinement halves each layer GLOBAL_REF times
-res = {"script": "aspect_global.py", "stokes": STOKES, "lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": 3 * 2 ** GLOBAL_REF,
+if MESH_DEPTHS_KM:   # graded-mesh test (E-1205-M1 result 5, PARAM_AUDIT 12.12): coarse boundaries at these depths instead
+    R_LIST = sorted(R_TOP - float(d) * 1e3 for d in MESH_DEPTHS_KM.split(","))
+res = {"script": "aspect_global.py", "stokes": STOKES, "lat_ref": LAT_REF, "top_dz_km": TOP_DZ_KM, "layers": (len(R_LIST) + 1) * 2 ** GLOBAL_REF,
        "smoke": SMOKE, "freeslip": FREESLIP, "amr": AMR, "delivery": DELIVERY, "cfl": CFL, "expensive": EXPENSIVE,
        "env": {k: os.environ[k] for k in ENV_KEYS if k in os.environ}}
 

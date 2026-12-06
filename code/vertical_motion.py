@@ -9,24 +9,24 @@ when the floor is at least t old (younger floor did not exist yet).
 
 Height relative to the sea of time t, by the crust it sits on (the crust_type grid at the reconstructed position):
   ocean floor   -(depth(age at t) + d0 - d(t)), age at t = age today - t; depth(age) = GDH1 (Stein & Stein 1992, as
-                geology/sea_level.py). d0, d(t): mean ocean depth today and at t (geology/sea_level.sea_level_curve);
+                topography/sea_level.py). d0, d(t): mean ocean depth today and at t (topography/sea_level.sea_level_curve);
                 with the water volume and ocean area fixed the mean water depth stays d0, so the whole floor is d0 - d(t)
                 deeper below the sea than the age alone says. Basement depth: sediments are not included.
   continent     e(thickness at t) - S(t): e = Earth's median elevation for a crustal thickness (CRUST1.0 curve,
-                results/surface/crust_elevation_curve.json, E-1121 audit; Airy isostasy depends only on density ratios so
-                it carries over to the planet); S(t) = long-term sea-level change (geology/sea_level.py, GDH1 curve).
+                results/topography/crust_elevation_curve.json, E-1121 audit; Airy isostasy depends only on density ratios so
+                it carries over to the planet); S(t) = long-term sea-level change (topography/sea_level.py, GDH1 curve).
   both          + dynamic topography at t when delivered.
 A component the delivery lacks at t (crust_thickness, seafloor_age, dynamic_topography) leaves the height empty (NaN)
 and is reported in summary.json; nothing is filled in.
 Not included (later layers): erosion and exhumation (surface layer), sediment loading, flexure, transient thermal
 state of rifted or heated lithosphere (rift-flank uplift, post-rift thermal subsidence; needs the thickness history).
 
-Output results/geology/vertical_motion_<delivery>/history.nc: dims time, lat, lon (today's grid); variables lon_t,
+Output results/topography/vertical_motion_<delivery>/history.nc: dims time, lat, lon (today's grid); variables lon_t,
 lat_t (position at t), crust (code at t), elev_rel_sea_m; per time sea_level_m; plus uplift_rate_now_m_per_myr
 (between the two youngest snapshots that both have a height). summary.json: what was available at which times.
-Numbers: PARAM_AUDIT 12.5. Earth check: geology/diag/vertical_motion_earth_check.py (E-1129-D05).
+Numbers: PARAM_AUDIT 12.5. Earth check: topography/diag/vertical_motion_earth_check.py (E-1129-D05).
 
-Usage: .venv/bin/python planet-history-sim/geology/vertical_motion.py [delivery folder]
+Usage: .venv/bin/python planet-history-sim/topography/vertical_motion.py [delivery folder]
 """
 import json, math, sys, time
 from pathlib import Path
@@ -39,7 +39,7 @@ import volcanoes as V
 from sea_level import gdh1, sea_level_curve
 
 PTS_DEG = 1.0            # point spacing: the coarsest delivered grid (crust_thickness, 1 deg) (PARAM_AUDIT 12.5)
-CURVE = json.loads((res("surface") / "crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
+CURVE = json.loads((res("topography") / "crust_elevation_curve.json").read_text())["thickness_km_vs_median_elevation_m"]
 
 
 def cont_elevation(th_m):
@@ -130,7 +130,7 @@ def main():
         j = np.flatnonzero(np.isfinite(elev[:, k]))[:2]
         if len(j) == 2 and j[0] == 0:
             rate[k] = (elev[0, k] - elev[j[1], k]) / (times[j[1]] - times[0])
-    out = res("geology") / f"vertical_motion_{folder.name}"
+    out = res("topography") / f"vertical_motion_{folder.name}"
     out.mkdir(parents=True, exist_ok=True)
     import netCDF4
     with netCDF4.Dataset(out / "history.nc", "w") as f:

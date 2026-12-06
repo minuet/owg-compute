@@ -3,7 +3,7 @@
 the largest <= 30% of land; land in every time zone (24 bands of 15 deg longitude, 60S-70N: a band with < 1% of that
 land counts as empty; the number of empty bands does not matter, at most 3 in a row, i.e. no ocean gap wider than 45 deg (user 2026-10-28: players everywhere must find land, a gap of 1-2 zones is fine, 6-8 is not); Earth has 5 empty, 4 in a row); islands by size class compared with Earth (scaled by land area).
 
-Usage: .venv/bin/python planet-history-sim/surface/look_check.py earth | <terrain name> ...   (earth: the same rules on ETOPO5 land; a terrain name: surface/terrain.py output, read with terrain_io; writes look.json into the terrain folder)
+Usage: .venv/bin/python planet-history-sim/requirements_check/look_check.py earth | <terrain name> ...   (earth: the same rules on ETOPO5 land; a terrain name: topography/terrain.py output, read with terrain_io; writes look.json into the terrain folder)
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, os, sys
@@ -11,7 +11,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 import terrain_io as TIO
-HERE = TIO.res("surface").parents[1] / "tectonics"   # ETOPO path below is relative to it
+HERE = TIO.res("requirements_check").parents[1] / "tectonics"   # ETOPO path below is relative to it
 
 R = 6000.0
 H, W = 720, 1440
@@ -88,7 +88,7 @@ def check(seed):
     global R, CELL
     if seed == "earth":
         R = 6371.0; CELL = (np.pi * R / H) ** 2 * np.cos(LA)
-        src, land, fine = res("surface") / "earth_look", earth_land(), True
+        src, land, fine = res("requirements_check") / "earth_look", earth_land(), True
         src.mkdir(exist_ok=True)
     else:
         T = TIO.load(seed)

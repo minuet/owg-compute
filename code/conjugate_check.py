@@ -8,7 +8,7 @@ end): all rift samples of that pair during the event (geology volcano list rift.
 once with plate a and once with plate b (the delivery's rotations). The two sets are the two margins. They close exactly
 by construction (same samples, rigid plates), so the old misfit test is not needed. For each pair reported:
   side lengths today (km, farthest-point span), gap between the sides today (km, nearest points), the landmass each side
-  is on (terrain of surface/terrain.py, nearest piece, share of land), intact = share of side samples with no collision
+  is on (terrain of topography/terrain.py, nearest piece, share of land), intact = share of side samples with no collision
   record younger than the end of the rift (geology lithology record), and the share of side samples on continental crust
   today (information only: the samples sit on the continent-ocean boundary, where a 0.5-degree lookup lands on either
   side, so it cannot tell a consumed margin from a surviving one).
@@ -17,8 +17,8 @@ ocean or stopped) and its two sides are on different landmasses today. A18 count
 thresholds: the force-model version used 1000 km, 500 km and 70 % without a derivation (PARAM_AUDIT 12.7); the numbers are
 listed for the user to judge with the preview.
 
-Usage: .venv/bin/python planet-history-sim/surface/conjugate_check.py [terrain name]   (default earth_standin; needs
-geology/volcanoes.py and geology/lithology.py on the same delivery; writes conjugates.json into the terrain folder)
+Usage: .venv/bin/python planet-history-sim/requirements_check/conjugate_check.py [terrain name]   (default earth_standin; needs
+topography/volcanoes.py and landform/lithology.py on the same delivery; writes conjugates.json into the terrain folder)
 """
 import csv, json, sys
 from collections import defaultdict
@@ -60,13 +60,13 @@ def main():
     share = dict(zip(ids.tolist(), (ar / ar.sum()).tolist()))
     near = lab[tuple(ndimage.distance_transform_edt(lab == 0, return_distances=False, return_indices=True))]
     piece = lambda x: near[np.clip(((90 - lonlat(x)[1]) * 4).astype(int), 0, L.H - 1), ((lonlat(x)[0] + 180) * 4).astype(int) % L.W]
-    # survival (as geology/volcanoes.Today.survives) and collision record today
+    # survival (as topography/volcanoes.Today.survives) and collision record today
     cont = [k for k, v in d.crust_type_codes.items() if v.startswith("大陆")]
     ct = d.grid("crust_type", 0.0)
-    lit = netCDF4.Dataset(res("geology") / f"lithology_{T['name']}/record.nc")
+    lit = netCDF4.Dataset(res("landform") / f"lithology_{T['name']}/record.nc")
     coll = (np.asarray(lit["lon"][:]), np.asarray(lit["lat"][:]), np.ma.filled(lit["collision_youngest_ma"][:], np.nan))
     rows = defaultdict(list)
-    for r in csv.DictReader(open(res("geology") / f"volcanoes_{T['name']}/rift.csv")):
+    for r in csv.DictReader(open(res("topography") / f"volcanoes_{T['name']}/rift.csv")):
         rows[frozenset(r["plate_ids"].split(";"))].append((float(r["time_ma"]), float(r["lon"]), float(r["lat"])))
     out = []
     for e in csv.DictReader(open(d.path("events"))):

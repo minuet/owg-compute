@@ -8,7 +8,7 @@ Event types (all from the model's own geometry, the same definitions at every ag
                    overriding plate; a plate pair's new samples with median distance > NEW_EVENT_KM make one event.
                    Instantaneous: t_end_ma = t_start_ma = first snapshot with the new trench.
   rift             continental divergence: boundary samples with continental crust on both sides (SIDE_KM across) opening
-                   faster than RIFT_OPEN_M_YR and not a subduction-zone line (as geology/volcanoes.rift_samples, E-1129-D04);
+                   faster than RIFT_OPEN_M_YR and not a subduction-zone line (as topography/volcanoes.rift_samples, E-1129-D04);
                    one event per plate pair and run of consecutive snapshots. It ends when the sides
                    are no longer both continental (normally breakup: ocean floor between them) or opening stops.
   collision        continental convergence: as rift, closing faster than CONV_M_YR.

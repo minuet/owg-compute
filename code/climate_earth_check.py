@@ -1,5 +1,5 @@
 """Earth check of climate_rough.py (RULES.md C2): Köppen map (Kottek 2006) vs the estimator at 1 degree, ETOPO5 relief.
-Optional argument: a terrain name (surface/terrain.py output, e.g. earth_standin): the relief is then taken from that
+Optional argument: a terrain name (topography/terrain.py output, e.g. earth_standin): the relief is then taken from that
 terrain instead of ETOPO5 (cells without a height count as sea level), land cells stay those of the Köppen map."""
 import numpy as np, time, sys
 from pathlib import Path

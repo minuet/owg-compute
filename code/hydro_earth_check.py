@@ -13,7 +13,7 @@ from climate_rough import climate_grid
 from hydro import hydrology
 
 E = Path(__file__).resolve().parent.parent / "reference/earth"
-OUT = res("surface") / "hydro_earth"
+OUT = res("climate_hydrology") / "hydro_earth"
 OUT.mkdir(parents=True, exist_ok=True)
 raw = np.fromfile(E / "topography/ETOPO5.DAT", dtype=">i2").reshape(2160, 4320).astype(float)
 raw = np.roll(raw, 2160, axis=1)                                # start at 180W

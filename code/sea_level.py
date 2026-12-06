@@ -10,8 +10,8 @@ dynamic topography (Müller 2008 includes sediments and LIPs).
 Input only through common/handoff.py, so the same code runs on the Earth stand-in and on the planet's delivery.
 Numbers: PARAM_AUDIT.md 12.3. Earth check (E-1129-D03): S(80 Ma) within Müller 2008's 85-270 m (best estimate 170 m).
 
-Usage: .venv/bin/python planet-history-sim/geology/sea_level.py [delivery folder]   (default: results/tectonics/earth_standin)
-       -> results/geology/sea_level_<delivery name>.json
+Usage: .venv/bin/python planet-history-sim/topography/sea_level.py [delivery folder]   (default: results/tectonics/earth_standin)
+       -> results/topography/sea_level_<delivery name>.json
 """
 import json, sys
 from pathlib import Path
@@ -74,7 +74,7 @@ def main():
             chk[name] = {"sea_level_80ma_m": s80, "pass": s80 is not None and lo <= s80 <= hi,
                          "peak_m": peak["sea_level_m"], "peak_t_ma": peak["t_ma"]}
         out["earth_check"] = {"reference": "Müller et al. 2008 Science 319:1357: ~80 Ma, 170 m (85-270 m)", "result": chk}
-    p = res("geology") / f"sea_level_{folder.name}.json"
+    p = res("topography") / f"sea_level_{folder.name}.json"
     p.write_text(json.dumps(out, ensure_ascii=False, indent=1))
     for name, rows in curve.items():
         print(name, " ".join(f"{r['t_ma']:.0f}:{r['sea_level_m']:.0f}" for r in rows))

@@ -1,4 +1,4 @@
-"""Lithosphere thermal bookkeeping (gap fill part 1; PARAM_AUDIT 12.9; Earth check surface/diag/lithosphere_thermal_earth_check.py).
+"""Lithosphere thermal bookkeeping (gap fill part 1; PARAM_AUDIT 12.9; Earth check topography/diag/lithosphere_thermal_earth_check.py).
 The thickness-median curve of terrain.py is the equilibrium state (E-1129-D11: no event record +30 m, craton 0 m).
 A tectonic event leaves the lithosphere thinned by beta (temperature T1 already at depth a / beta); afterwards it cools
 as McKenzie's (1978) plate: 1-D conduction between T = 0 at the surface and T = T1 at depth a. Land uplift =

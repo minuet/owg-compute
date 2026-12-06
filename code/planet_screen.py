@@ -4,8 +4,8 @@ For every planet that passed all A/C checks: terrain -> 1 degree grid -> rough c
 longitude spread. Earth values come from the same estimator on Earth (habitable ~71%, desert ~13%, cold ~16%).
 Migration (B7) needs straits of 100-200 km, below the coarse grid: checked after the fine replay.
 
-Input: the terrain of surface/terrain.py (terrain_io.py), rifts for the story start from the geology volcano list.
-Usage: .venv/bin/python planet-history-sim/surface/planet_screen.py [terrain name ...]   (default earth_standin)
+Input: the terrain of topography/terrain.py (terrain_io.py), rifts for the story start from the geology volcano list.
+Usage: .venv/bin/python planet-history-sim/requirements_check/planet_screen.py [terrain name ...]   (default earth_standin)
 Writes screen.json into each terrain folder: strict pass / within tolerance / fail and a score (0 = on target).
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
@@ -85,7 +85,7 @@ def screen(name, t=0.0):
     # B4, B4b, B5 as ranges (lo, hi) with a tolerance: half of the same estimator's error on Earth for that quantity
     # (|model - real| in results/earth_biome_shares.json, RULES.md B4c). Strict pass = inside the range; "near" = inside
     # range +- tolerance (the rough estimator cannot tell these apart; the 3-D climate model decides later, step 11).
-    E = json.loads((res("surface") / "earth_biome_shares.json").read_text())
+    E = json.loads((res("climate_hydrology") / "earth_biome_shares.json").read_text())
     M, Rl = np.array(E["earth_model"]), np.array(E["earth_real"])
     HAB = [0, 1, 3, 4, 5]
     tol = TOL_FRAC * np.abs(M - Rl)

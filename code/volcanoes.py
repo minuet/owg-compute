@@ -2,16 +2,16 @@
 At every snapshot of the delivery, where volcanism is going on, recorded on the plate that carries it, so that the list
 gives each volcanic zone's type, age span and present position (extinct ones included):
   arc      volcanic front ARC_KM from every converging trench sample of the subduction table, on the overriding plate
-           (ARC_KM = Earth-measured median trench-volcano distance, geology/diag/volcano_earth_check.py)
+           (ARC_KM = Earth-measured median trench-volcano distance, topography/diag/volcano_earth_check.py)
   rift     plate-boundary samples with continental crust on both sides that are opening (rate > RIFT_OPEN_M_YR) and are not
-           subduction zones (geology/diag/rift_opening_threshold.py)
+           subduction zones (topography/diag/rift_opening_threshold.py)
   hotspot  the delivered plumes (tables/plumes.csv, mantle frame) at every snapshot of their life, on the plate above them
   lip      large igneous provinces of the delivered event list (type lip)
 Each row: time, position then, plate, position today (rotated with that plate) and whether the rock can still be there
 today (continental crust today, or ocean floor today at least as old as the volcano). Not decided here: individual
 volcano positions and types (stratovolcano, shield ...) -- that is terrain work; Earth densities are given in the
 Earth check for it. Input only through common/handoff.py. Numbers: PARAM_AUDIT.md 12.4. Evidence: E-1129-D04.
-Usage: .venv/bin/python planet-history-sim/geology/volcanoes.py [delivery folder] -> results/geology/volcanoes_<name>/
+Usage: .venv/bin/python planet-history-sim/topography/volcanoes.py [delivery folder] -> results/topography/volcanoes_<name>/
 """
 import csv, json, math, sys, time
 from collections import defaultdict
@@ -188,7 +188,7 @@ def main():
     t0 = time.time()
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else res("tectonics") / "earth_standin"
     d = Delivery(folder)
-    out = res("geology") / f"volcanoes_{folder.name}"
+    out = res("topography") / f"volcanoes_{folder.name}"
     out.mkdir(parents=True, exist_ok=True)
     rot = pygplates.RotationModel(str(d.path("rotations")))
     topo = [pygplates.FeatureCollection(str(f)) for f in d.path("topologies")]

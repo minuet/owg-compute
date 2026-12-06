@@ -153,7 +153,7 @@ def main():
         age_times.append(t)
 
     # 4. crust thickness at 0 Ma only: CRUST1.0 (Laske et al. 2013), top of sediments to Moho, 1 deg cells from 89.5 N
-    th = np.load(res("surface") / "crust1_thickness.npz")["thickness_km"][::-1].astype(np.float32) * 1000.0
+    th = np.load(res("topography") / "crust1_thickness.npz")["thickness_km"][::-1].astype(np.float32) * 1000.0
     write_grid(OUT / "grids/crust_thickness/crust_thickness_0.00Ma.nc", "crust_thickness", th,
                np.arange(-179.5, 180, 1.0), np.arange(-89.5, 90, 1.0), "m", "crustal thickness, CRUST1.0 (present only)", 0.0)
 

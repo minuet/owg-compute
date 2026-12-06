@@ -9,7 +9,7 @@ A fit counts when, after rotation:
   - the rotated landmass overlaps the other by <= 3% of its area.
 Uses a 0.25 deg raster of the fine replay if present, else the coarse run (coast shapes then only at ~90 km).
 
-Usage: .venv/bin/python planet-history-sim/surface/fit_check.py <terrain name> ...   (surface/terrain.py output; writes fit.json into the terrain folder)
+Usage: .venv/bin/python planet-history-sim/requirements_check/fit_check.py <terrain name> ...   (topography/terrain.py output; writes fit.json into the terrain folder)
 """
 from owg_paths import res   # results/<layer>/ (common/owg_paths.py)
 import json, sys
