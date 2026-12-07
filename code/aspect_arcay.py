@@ -273,6 +273,7 @@ subsection Prescribed velocities
   end
   subsection Velocity function
     set Variable names = x,y,t
+    set Function constants = H={H:g}
     set Function expression = if(x<{X_KM * 1e3 / 2:g}, {lw_v}, {-v_s:.6g}); 0
   end
 end
