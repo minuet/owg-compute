@@ -30,6 +30,8 @@ T0 = os.environ.get("ARC_T0", "cool")             # initial plates: 'cool' (Arca
                                                   # 'fz' (halfspace plates cooled side by side since the ridge, PARAM_AUDIT 11.21),
                                                   # 'file' (results/<ARC_T0_FILE>: a spin-up's end state, tectonics/arcay_t_from_viz.py, E-1205-14)
 T0_FILE = os.environ.get("ARC_T0_FILE", "")
+SIDE_T = os.environ.get("ARC_SIDE_T") == "1"   # si: left/right walls held at the plates' columns (inflow needs a temperature,
+                                                # E-1205-17, PARAM_AUDIT 11.21); off = Arcay's insulated sides
 FZ_CFL = 0.2                                      # explicit 2D conduction step, dt = FZ_CFL dx^2 / kappa (stable below 0.25)
 RHO, ALPHA, CP, KAPPA = 3300.0, 3.5e-5, 971.0, 8e-7
 D0 = 9.20e-8                                      # W/m3
@@ -76,7 +78,7 @@ SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
 ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
-            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE")
+            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T")
 SPIN = os.environ.get("ARC_SPIN") == "1"            # spin-up (E-1205-09, PARAM_AUDIT 11.21): plates held still (push speed 0) and the
                                                     # junction locked (no weak gouge, as fossil fracture zones, Sandwell & Schubert 1982)
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
@@ -84,6 +86,8 @@ if MODE != "cool" and (TPOT_C or T0 != "cool"):
     TAG += f"_{T0}_tp{float(TPOT_C or T_POT - 273.15):g}"
 if SPIN:
     TAG += "_spin"
+if SIDE_T and MODE != "cool":
+    TAG += "_sideT"
 PROFILE = f"results/arcay_cool_k{K:g}.json"
 
 # machinery as tectonics/aspect_si2d.py (PARAM_AUDIT 11.17, 11.20)
@@ -173,6 +177,18 @@ def write_inputs():
                 f.write(f"# POINTS: {len(z)}\n# y pressure\n")
                 for zz, pp in zip(z[::-1], p[::-1]):            # ascending y = H - depth
                     f.write(f"{(H_KM - zz) * 1e3:.0f} {pp:.6g}\n")
+        if SIDE_T:                     # wall temperatures: the plates' columns; top Ts and base T_B as the box model
+            cols = {"left": ty.copy(), "right": to.copy()}
+            for c in cols.values():
+                c[0], c[-1] = T_S, T_B
+            for side, c in cols.items():
+                with open(f"{D}/Tbc_2d_{side}.0.txt", "w") as f:
+                    f.write(f"# POINTS: {len(z)}\n# y T\n")
+                    f.write("".join(f"{(H_KM - zz) * 1e3:.0f} {tt:.3f}\n" for zz, tt in zip(z[::-1], c[::-1])))
+            for side, tt in (("top", T_S), ("bottom", T_B)):
+                with open(f"{D}/Tbc_2d_{side}.0.txt", "w") as f:
+                    f.write(f"# POINTS: {len(x)}\n# x T\n" + "".join(f"{xx * 1e3:.0f} {tt:.3f}\n" for xx in x))
+            info["side_T_base_jump_K"] = [float(ty[-1] - T_B), float(to[-1] - T_B)]
         info |= {"z1250_young_km": iso_depth(z, ty, 1523.15), "z1250_old_km": iso_depth(z, to, 1523.15),
                 "z1200_old_km": iso_depth(z, to, T_PUSH_R), "z600C_young_km": iso_depth(z, ty, 873.15),
                 "z600C_old_km": iso_depth(z, to, 873.15), "profile_times_myr": [prof["times_myr"][0], prof["times_myr"][-1]]}
@@ -187,6 +203,24 @@ def write_inputs():
 
 
 def prm(end_yr, wall_h, resume, info):
+    if SIDE_T and MODE != "cool":
+        bt = f"""subsection Boundary temperature model
+  set Fixed temperature boundary indicators = bottom, top, left, right
+  set List of model names = ascii data
+  subsection Ascii data model
+    set Data directory = {D}/
+    set Data file name = Tbc_2d_%s.%d.txt
+  end
+end"""
+    else:
+        bt = f"""subsection Boundary temperature model
+  set Fixed temperature boundary indicators = bottom, top
+  set List of model names = box
+  subsection Box
+    set Bottom temperature = {T_B:g}
+    set Top temperature = {T_S:g}
+  end
+end"""
     H = H_KM * 1e3
     lst = lambda v: ", ".join(f"{a:.6g}" for a in v)
     if MODE == "cool":
@@ -310,14 +344,7 @@ subsection Initial temperature model
     set Data file name = arc_T.txt
   end
 end
-subsection Boundary temperature model
-  set Fixed temperature boundary indicators = bottom, top
-  set List of model names = box
-  subsection Box
-    set Bottom temperature = {T_B:g}
-    set Top temperature = {T_S:g}
-  end
-end
+{bt}
 subsection Heating model
   set List of model names = adiabatic heating, shear heating, constant heating
   subsection Constant heating
