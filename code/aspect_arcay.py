@@ -32,6 +32,9 @@ T0 = os.environ.get("ARC_T0", "cool")             # initial plates: 'cool' (Arca
 T0_FILE = os.environ.get("ARC_T0_FILE", "")
 SIDE_T = os.environ.get("ARC_SIDE_T") == "1"   # si: left/right walls held at the plates' columns (inflow needs a temperature,
                                                 # E-1205-17, PARAM_AUDIT 11.21); off = Arcay's insulated sides
+LWALL = os.environ.get("ARC_LWALL") == "1"     # si: left wall x-velocity held at the push speed from the surface to the young
+                                                # plate's 1200 C isotherm (as the old plate's right side) and 0 below (closed,
+                                                # free vertical slip): no unlimited side inflow (E-1205-18/19, PARAM_AUDIT 11.21)
 FZ_CFL = 0.2                                      # explicit 2D conduction step, dt = FZ_CFL dx^2 / kappa (stable below 0.25)
 RHO, ALPHA, CP, KAPPA = 3300.0, 3.5e-5, 971.0, 8e-7
 D0 = 9.20e-8                                      # W/m3
@@ -78,7 +81,7 @@ SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
 ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
-            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T")
+            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T", "ARC_LWALL")
 SPIN = os.environ.get("ARC_SPIN") == "1"            # spin-up (E-1205-09, PARAM_AUDIT 11.21): plates held still (push speed 0) and the
                                                     # junction locked (no weak gouge, as fossil fracture zones, Sandwell & Schubert 1982)
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
@@ -88,6 +91,8 @@ if SPIN:
     TAG += "_spin"
 if SIDE_T and MODE != "cool":
     TAG += "_sideT"
+if LWALL and MODE != "cool":
+    TAG += "_lw"
 PROFILE = f"results/arcay_cool_k{K:g}.json"
 
 # machinery as tectonics/aspect_si2d.py (PARAM_AUDIT 11.17, 11.20)
@@ -190,7 +195,7 @@ def write_inputs():
                     f.write(f"# POINTS: {len(x)}\n# x T\n" + "".join(f"{xx * 1e3:.0f} {tt:.3f}\n" for xx in x))
             info["side_T_base_jump_K"] = [float(ty[-1] - T_B), float(to[-1] - T_B)]
         info |= {"z1250_young_km": iso_depth(z, ty, 1523.15), "z1250_old_km": iso_depth(z, to, 1523.15),
-                "z1200_old_km": iso_depth(z, to, T_PUSH_R), "z600C_young_km": iso_depth(z, ty, 873.15),
+                "z1200_old_km": iso_depth(z, to, T_PUSH_R), "z1200_young_km": iso_depth(z, ty, T_PUSH_R), "z600C_young_km": iso_depth(z, ty, 873.15),
                 "z600C_old_km": iso_depth(z, to, 873.15), "profile_times_myr": [prof["times_myr"][0], prof["times_myr"][-1]]}
         info["zTT_km"] = (info["z1250_young_km"] + info["z1250_old_km"]) / 2
         info["side_offset_MPa"] = off
@@ -254,16 +259,21 @@ subsection Boundary traction model
   end
 end
 """
+        lw_ind, lw_v = "", f"{v_s:.6g}"
+        if LWALL:                      # left wall: push speed down to the young plate's 1200 C isotherm, closed below
+            zl = info['z1200_young_km'] * 1e3
+            lw_ind = f" || x<={PUSH_R_W * 1e3:g}"
+            lw_v = f"if(x<={PUSH_R_W * 1e3:g} && H-y>{zl:.0f}, 0, {v_s:.6g})"
         push = f"""set Prescribe internal velocities = true
 subsection Prescribed velocities
   subsection Indicator function
     set Variable names = x,y,t
     set Function constants = H={H:g}
-    set Function expression = if((x<={PUSH_L_X * 1e3:g} && H-y<={PUSH_L_Z * 1e3:g}) || (x>={(X_KM - PUSH_R_W) * 1e3:g} && H-y<={info['z1200_old_km'] * 1e3:.0f}), 1, 0); 0
+    set Function expression = if((x<={PUSH_L_X * 1e3:g} && H-y<={PUSH_L_Z * 1e3:g}) || (x>={(X_KM - PUSH_R_W) * 1e3:g} && H-y<={info['z1200_old_km'] * 1e3:.0f}){lw_ind}, 1, 0); 0
   end
   subsection Velocity function
     set Variable names = x,y,t
-    set Function expression = if(x<{X_KM * 1e3 / 2:g}, {v_s:.6g}, {-v_s:.6g}); 0
+    set Function expression = if(x<{X_KM * 1e3 / 2:g}, {lw_v}, {-v_s:.6g}); 0
   end
 end
 """
