@@ -57,6 +57,13 @@ ETA_MIN, ETA_MAX = 1e18, 1e25
 ETA_MAX_COOL = 1e23                               # cooling run: the lid only conducts heat; 1e23 keeps it rigid (E-1204-01)
 NX0, NY0, REF_LEVELS = 320, 80, 2                 # 6.9375 km base cells, 1.734 km where refined
 REF_X, REF_Z = (789.0, 1378.0), 125.0
+REFX0 = os.environ.get("ARC_REFX0")               # si: refined zone starts here instead (km): 555 = the push zone's east end,
+if REFX0:                                         # covers the young plate's shortening zone (E-1205-26 mesh-edge check)
+    REF_X = (float(REFX0), REF_X[1])
+RAFT = os.environ.get("ARC_RAFT") == "1"          # si: Palau raft (E-1211-02): thickened arc crust on the young plate against
+RAFT_W, RAFT_DH = 100.0, 6.5                      # the gouge; km wide; km extra crust at its centre, tapering linearly to 0
+RHO_RAFT = 2920.0                                 # at its edges (Niu et al. 2022: 12.0 km centre, 5-6 km sides); kg/m3, wet
+                                                  # gabbro at surface conditions (Arcay 2020 s. 2.5.2); PARAM_AUDIT 11.21
 REF_X_COOL = (0.0, X_KM)                          # cooling run refined over the whole width: a coarse lid is weak (E-1204-01)
 PUSH_R_W = H_KM / NY0 / 2                         # km: half a base cell, the boundary nodes and the Q2 middle nodes
 NOISE_K, NOISE_SEED = 1.0, 0                      # cool mode: initial temperature noise that lets convection start
@@ -81,7 +88,7 @@ SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
 ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
-            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T", "ARC_LWALL")
+            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T", "ARC_LWALL", "ARC_RAFT", "ARC_REFX0")
 SPIN = os.environ.get("ARC_SPIN") == "1"            # spin-up (E-1205-09, PARAM_AUDIT 11.21): plates held still (push speed 0) and the
                                                     # junction locked (no weak gouge, as fossil fracture zones, Sandwell & Schubert 1982)
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
@@ -93,6 +100,10 @@ if SIDE_T and MODE != "cool":
     TAG += "_sideT"
 if LWALL and MODE != "cool":
     TAG += "_lw"
+if RAFT and MODE != "cool":
+    TAG += "_raft"
+if REFX0 and MODE != "cool":
+    TAG += f"_rx{float(REFX0):g}"
 PROFILE = f"results/arcay_cool_k{K:g}.json"
 
 # machinery as tectonics/aspect_si2d.py (PARAM_AUDIT 11.17, 11.20)
@@ -236,6 +247,11 @@ end"""
         a, b = (X_WZ - WZ_KM / 2) * 1e3, (X_WZ + WZ_KM / 2) * 1e3
         comp = [f"if(H-y<{HC_KM * 1e3:g} && x<{a:g}, 1, 0)", f"if(H-y<{HC_KM * 1e3:g} && x>{b:g}, 1, 0)",
                 "0" if SPIN else f"if(H-y<{ZWZ * 1e3:g} && x>={a:g} && x<={b:g}, 1, 0)"]
+        if RAFT:                                 # below the young crust: HC .. HC + RAFT_DH (1 - |x - xc| / (W/2))
+            xc, hw = a - RAFT_W * 5e2, RAFT_W * 5e2
+            names.append("raft")
+            comp.append(f"if(x>={a - 2 * hw:g} && x<{a:g} && H-y>={HC_KM * 1e3:g} && "
+                        f"H-y<{HC_KM * 1e3:g}+{RAFT_DH * 1e3:g}*(1-abs(x-{xc:g})/{hw:g}), 1, 0)")
     zones = list(np.arange(0.0, DA_FINE + 1e-9, DA_FINE_KM)) + list(np.arange(DA_FINE + DA_COARSE_KM, H_KM + 1e-9, DA_COARSE_KM))
     zones = zones if zones[-1] >= H_KM else zones + [H_KM]
     pts = ";".join(f"{x * 1e3:g},{(H_KM - z) * 1e3:g}" for z in np.arange(PV_Z[0], PV_Z[1] + 1e-9, PV_Z[2])
@@ -388,6 +404,7 @@ subsection Material model
     set Stress convention factor = {K:g}
     set Minimum viscosity = {ETA_MIN:g}
     set Maximum viscosity = {ETA_MAX_COOL if MODE == "cool" else ETA_MAX:g}
+{f"    set Raft density = {RHO_RAFT:g}" if RAFT and MODE != "cool" else ""}
   end
 end
 subsection Gravity model

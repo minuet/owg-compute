@@ -9,7 +9,8 @@
 // ASPECT viscosity eta = k * nu, so that ASPECT's tau_II = 2 eta eII = k * (Arcay's tau = nu e) when c = 2.
 // c and k are the two convention factors of PARAM_AUDIT 11.21. Crust (sum of all compositional fields, all crust rock:
 // both plate crusts and the fault gouge) and mantle viscosities are averaged harmonically by crust fraction.
-// Density rho_ref (1 - alpha (T - Ts)), constant alpha, Cp, k = kappa rho_ref Cp; incompressible.
+// Density rho_ref (1 - alpha (T - Ts)), constant alpha, Cp, k = kappa rho_ref Cp; incompressible. Optional field "raft"
+// (thickened arc crust, E-1211-02): its rho_ref is "Raft density" (mixed linearly by fraction); it is crust in the rheology.
 //
 // Postprocessor "arcay force": Arcay 2023 supplement S2 eq. 1, Fres = int_0^zc (-sigma_xx - p_lith) dz on vertical lines
 // x = const, sigma_xx = -p + 2 eta (deviatoric strain rate)_xx, p_lith the density of the same line integrated downwards.
@@ -47,6 +48,13 @@ namespace aspect
           return false;
         }
 
+        void initialize () override
+        {
+          raft = this->introspection().compositional_name_exists("raft")
+                 ? static_cast<int>(this->introspection().compositional_index_for_name("raft")) : -1;
+          AssertThrow(raft < 0 || std::isfinite(rho_raft), ExcMessage("Arcay model: field raft needs Raft density"));
+        }
+
         double viscosity_of (const double e, const double T, const double z, const double E, const double gamma) const
         {
           const double tau_y = C0 + gamma * rho0 * g * z;
@@ -78,7 +86,8 @@ namespace aspect
               const double nu = 1. / ((1. - fc) / nu_m + fc / nu_c);
               out.viscosities[i] = std::min(std::max(k_conv * nu, eta_min), eta_max);
 
-              out.densities[i] = rho0 * (1. - alpha * (T - Ts));
+              const double fr = raft < 0 ? 0. : std::min(std::max(in.composition[i][raft], 0.), 1.);
+              out.densities[i] = (rho0 - fr * (rho0 - rho_raft)) * (1. - alpha * (T - Ts));
               out.thermal_expansion_coefficients[i] = alpha;
               out.specific_heat[i] = cp;
               out.thermal_conductivities[i] = kappa * rho0 * cp;
@@ -101,6 +110,7 @@ namespace aspect
                                    "Activation volume", "Gas constant", "Strain rate convention factor",
                                    "Stress convention factor", "Minimum viscosity", "Maximum viscosity"})
             prm.declare_entry(name, "nan", Patterns::Anything(), "see tectonics/aspect_arcay_plugin.cc");
+          prm.declare_entry("Raft density", "nan", Patterns::Anything(), "only with a field named raft");
           prm.leave_subsection();
           prm.leave_subsection();
         }
@@ -122,11 +132,12 @@ namespace aspect
           n = d("Stress exponent"); E_m = d("Activation energy mantle"); E_c = d("Activation energy crust");
           Va = d("Activation volume"); R = d("Gas constant"); c_conv = d("Strain rate convention factor");
           k_conv = d("Stress convention factor"); eta_min = d("Minimum viscosity"); eta_max = d("Maximum viscosity");
+          rho_raft = Utilities::string_to_double(prm.get("Raft density"));
           prm.leave_subsection();
           prm.leave_subsection();
           this->model_dependence.viscosity = NonlinearDependence::temperature | NonlinearDependence::strain_rate
                                              | NonlinearDependence::compositional_fields;
-          this->model_dependence.density = NonlinearDependence::temperature;
+          this->model_dependence.density = NonlinearDependence::temperature | NonlinearDependence::compositional_fields;
           this->model_dependence.compressibility = NonlinearDependence::none;
           this->model_dependence.specific_heat = NonlinearDependence::none;
           this->model_dependence.thermal_conductivity = NonlinearDependence::none;
@@ -134,7 +145,8 @@ namespace aspect
 
       private:
         double rho0, Ts, alpha, cp, kappa, g, C0, gamma_m, gamma_c, np, e_ref, e_min, B0, n, E_m, E_c, Va, R,
-               c_conv, k_conv, eta_min, eta_max;
+               c_conv, k_conv, eta_min, eta_max, rho_raft = std::numeric_limits<double>::quiet_NaN();
+        int raft = -1;
     };
   }
 
