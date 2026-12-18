@@ -13,7 +13,7 @@ second resumed from the checkpoint of the first (tests the resume as aspect_si2d
 Segments (450 Myr does not fit one job): ASPECT stops at its wall time (set from ASPECT_JOB_H minus the time already
 spent and the packing margin) and checkpoints; every checkpoint is packed into results/ while ASPECT runs (a machine
 stopped without warning keeps it). The next segment resumes from restart.zip in the working folder or from
-ASPECT_RESTART_URL; cloud/github/chain.py and cloud/kaggle_chain.py submit it until the end time.
+ASPECT_RESTART_URL (a URL, or input:NAME.zip for a checkpoint mounted as a Kaggle dataset); cloud/github/chain.py and cloud/kaggle_chain.py submit it until the end time.
 Mesh: coarse shell of 6 x 4^(LAT_REF - GLOBAL_REF) surface cells and three radial layers (the top TOP_DZ_KM x
 2^GLOBAL_REF, two equal ones below; ASPECT 3.0.0 checks the 2nd list entry against the inner radius,
 spherical_shell.cc:994, so a one-entry list aborts - run 46338934638), then GLOBAL_REF global refinements: the geometric
@@ -284,7 +284,16 @@ END_YR = float(os.environ.get("ASPECT_END_MYR", start_ma)) * 1e6   # model years
 res.update(start_ma=start_ma, end_myr=END_YR / 1e6, velocity_files=nfiles, inputs_s=round(time.time() - t0))
 os.makedirs(OUT, exist_ok=True)
 RESTART = "restart.zip"
-if os.environ.get("ASPECT_RESTART_URL") and not os.path.exists(RESTART):
+if os.environ.get("ASPECT_RESTART_URL", "").startswith("input:") and not os.path.exists(RESTART):
+    # checkpoint mounted as a Kaggle dataset ("input:NAME.zip"); Kaggle may have unpacked the zip, then re-zip the folder
+    hit = glob.glob(f"/kaggle/input/**/{os.environ['ASPECT_RESTART_URL'][6:]}", recursive=True)
+    if hit and os.path.isfile(hit[0]):
+        shutil.copy(hit[0], RESTART)
+    else:
+        mesh = glob.glob("/kaggle/input/**/restart.mesh", recursive=True)
+        if mesh:
+            shutil.make_archive(RESTART[:-4], "zip", os.path.dirname(mesh[0]))
+elif os.environ.get("ASPECT_RESTART_URL") and not os.path.exists(RESTART):
     run(f"curl -sSfL --retry 3 -m {NET_TIMEOUT_S} -o {RESTART} {os.environ['ASPECT_RESTART_URL']}", cwd=os.getcwd())
 resume = os.path.exists(RESTART) and zipfile.is_zipfile(RESTART) and "restart.mesh" in zipfile.ZipFile(RESTART).namelist()   # a zip packed before the first checkpoint holds only logs
 if resume:
