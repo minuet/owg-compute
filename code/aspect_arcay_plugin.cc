@@ -86,8 +86,9 @@ namespace aspect
               const double nu = 1. / ((1. - fc) / nu_m + fc / nu_c);
               out.viscosities[i] = std::min(std::max(k_conv * nu, eta_min), eta_max);
 
-              const double fr = raft < 0 ? 0. : std::min(std::max(in.composition[i][raft], 0.), 1.);
-              out.densities[i] = (rho0 - fr * (rho0 - rho_raft)) * (1. - alpha * (T - Ts));
+              // no raft field: rho_raft is NaN and 0 * NaN = NaN, so the raft term must be skipped, not multiplied by 0
+              const double rho_ref = raft < 0 ? rho0 : rho0 - std::min(std::max(in.composition[i][raft], 0.), 1.) * (rho0 - rho_raft);
+              out.densities[i] = rho_ref * (1. - alpha * (T - Ts));
               out.thermal_expansion_coefficients[i] = alpha;
               out.specific_heat[i] = cp;
               out.thermal_conductivities[i] = kappa * rho0 * cp;
