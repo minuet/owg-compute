@@ -28,7 +28,8 @@
 #include <deal.II/base/table_handler.h>
 #include <deal.II/fe/fe_values.h>
 #include <deal.II/grid/grid_tools.h>
-#include <deal.II/grid/grid_tools_cache.h>
+#include <deal.II/base/bounding_box.h>
+#include <deal.II/base/timer.h>
 
 #include <cmath>
 #include <sstream>
@@ -170,44 +171,46 @@ namespace aspect
           std::vector<double> sxx(nx * nz, 0.), rho(nx * nz, 0.), cnt(nx * nz, 0.);
           std::vector<double> sxx_s(nx * nz), rho_s(nx * nz), cnt_s(nx * nz);
           const double top = this->get_geometry_model().maximal_depth();   // box: the top is at y = height
-          // point search through an R-tree cache with the previous cell as hint: the plain search walks all vertices
-          // for every one of the nx*nz points each step and took ~80% of the run time (E-1211-21); same cells found
-          const GridTools::Cache<dim> cache(this->get_triangulation(), this->get_mapping());
-          typename Triangulation<dim>::active_cell_iterator hint = this->get_triangulation().end();
-          for (unsigned int ix = 0; ix < nx; ++ix)
-            for (unsigned int j = 0; j < nz; ++j)
+          // own timer so the run's timing table shows this postprocessor's cost by itself (E-1211-22)
+          TimerOutput::Scope timer(this->get_computing_timer(), "Postprocessing: arcay force");
+          // each process walks only its own cells and evaluates the sample points inside the cells that cross a
+          // sampling line; a global point search on every process (tried with and without an R-tree cache) kept
+          // postprocessing at ~83% of the run time (E-1211-21, E-1211-22). A point on a shared edge belongs to the
+          // cell where its unit coordinates lie in [0, 1) (half-open), so it is counted once.
+          const double eps = 1e-10;
+          for (const auto &cell : this->get_dof_handler().active_cell_iterators())
+            if (cell->is_locally_owned())
               {
-                Point<dim> p;
-                p[0] = xs[ix];
-                p[dim - 1] = top - (j + 0.5) * dz;
-                typename DoFHandler<dim>::active_cell_iterator cell;
-                Point<dim> pu;
-                try
+                const BoundingBox<dim> bb = cell->bounding_box();
+                for (unsigned int ix = 0; ix < nx; ++ix)
                   {
-                    const auto r = GridTools::find_active_cell_around_point(cache, p, hint);
-                    if (r.first.state() != IteratorState::valid)
+                    if (xs[ix] < bb.lower_bound(0) - eps * dz || xs[ix] > bb.upper_bound(0) + eps * dz)
                       continue;
-                    hint = r.first;
-                    cell = r.first->as_dof_handler_iterator(this->get_dof_handler());
-                    pu = r.second;
+                    const int j0 = std::max(0, static_cast<int>(std::floor((top - bb.upper_bound(dim - 1)) / dz - 0.5)));
+                    const int j1 = std::min(static_cast<int>(nz) - 1,
+                                            static_cast<int>(std::ceil((top - bb.lower_bound(dim - 1)) / dz - 0.5)));
+                    for (int j = j0; j <= j1; ++j)
+                      {
+                        Point<dim> p;
+                        p[0] = xs[ix];
+                        p[dim - 1] = top - (j + 0.5) * dz;
+                        Point<dim> pu;
+                        try
+                          {
+                            pu = this->get_mapping().transform_real_to_unit_cell(cell, p);
+                          }
+                        catch (...)
+                          {
+                            continue;
+                          }
+                        bool inside = true;
+                        for (unsigned int d = 0; d < dim; ++d)
+                          inside = inside && pu[d] >= -eps && pu[d] < 1. - eps;
+                        if (!inside)
+                          continue;
+                        sample(cell, p, pu, ix * nz + j, sxx, rho, cnt);
+                      }
                   }
-                catch (...)
-                  {
-                    continue;
-                  }
-                if (cell.state() != IteratorState::valid || !cell->is_locally_owned())
-                  continue;
-                const Quadrature<dim> q(GeometryInfo<dim>::project_to_unit_cell(pu));
-                FEValues<dim> fev(this->get_mapping(), this->get_fe(), q,
-                                  update_values | update_gradients | update_quadrature_points);
-                fev.reinit(cell);
-                MaterialModel::MaterialModelInputs<dim> in(fev, cell, this->introspection(), this->get_solution());
-                MaterialModel::MaterialModelOutputs<dim> out(1, this->n_compositional_fields());
-                this->get_material_model().evaluate(in, out);
-                const unsigned int k = ix * nz + j;
-                sxx[k] += -in.pressure[0] + 2. * out.viscosities[0] * deviator(in.strain_rate[0])[0][0];
-                rho[k] += out.densities[0] * this->get_gravity_model().gravity_vector(p).norm();
-                cnt[k] += 1.;
               }
           Utilities::MPI::sum(sxx, this->get_mpi_communicator(), sxx_s);
           Utilities::MPI::sum(rho, this->get_mpi_communicator(), rho_s);
@@ -264,6 +267,22 @@ namespace aspect
         }
 
       private:
+        // material state at one sample point p (unit coordinates pu in cell): adds sigma_xx and rho*g to slot k
+        void sample (const typename DoFHandler<dim>::active_cell_iterator &cell, const Point<dim> &p, const Point<dim> &pu,
+                     const unsigned int k, std::vector<double> &sxx, std::vector<double> &rho, std::vector<double> &cnt) const
+        {
+          const Quadrature<dim> q(GeometryInfo<dim>::project_to_unit_cell(pu));
+          FEValues<dim> fev(this->get_mapping(), this->get_fe(), q,
+                            update_values | update_gradients | update_quadrature_points);
+          fev.reinit(cell);
+          MaterialModel::MaterialModelInputs<dim> in(fev, cell, this->introspection(), this->get_solution());
+          MaterialModel::MaterialModelOutputs<dim> out(1, this->n_compositional_fields());
+          this->get_material_model().evaluate(in, out);
+          sxx[k] += -in.pressure[0] + 2. * out.viscosities[0] * deviator(in.strain_rate[0])[0][0];
+          rho[k] += out.densities[0] * this->get_gravity_model().gravity_vector(p).norm();
+          cnt[k] += 1.;
+        }
+
         std::vector<double> xs;
         double zc, dz, interval, last_time = std::numeric_limits<double>::quiet_NaN();
     };
