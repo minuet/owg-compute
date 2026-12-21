@@ -28,6 +28,7 @@
 #include <deal.II/base/table_handler.h>
 #include <deal.II/fe/fe_values.h>
 #include <deal.II/grid/grid_tools.h>
+#include <deal.II/grid/grid_tools_cache.h>
 
 #include <cmath>
 #include <sstream>
@@ -169,6 +170,10 @@ namespace aspect
           std::vector<double> sxx(nx * nz, 0.), rho(nx * nz, 0.), cnt(nx * nz, 0.);
           std::vector<double> sxx_s(nx * nz), rho_s(nx * nz), cnt_s(nx * nz);
           const double top = this->get_geometry_model().maximal_depth();   // box: the top is at y = height
+          // point search through an R-tree cache with the previous cell as hint: the plain search walks all vertices
+          // for every one of the nx*nz points each step and took ~80% of the run time (E-1211-21); same cells found
+          const GridTools::Cache<dim> cache(this->get_triangulation(), this->get_mapping());
+          typename Triangulation<dim>::active_cell_iterator hint = this->get_triangulation().end();
           for (unsigned int ix = 0; ix < nx; ++ix)
             for (unsigned int j = 0; j < nz; ++j)
               {
@@ -179,8 +184,11 @@ namespace aspect
                 Point<dim> pu;
                 try
                   {
-                    const auto r = GridTools::find_active_cell_around_point(this->get_mapping(), this->get_dof_handler(), p);
-                    cell = r.first;
+                    const auto r = GridTools::find_active_cell_around_point(cache, p, hint);
+                    if (r.first.state() != IteratorState::valid)
+                      continue;
+                    hint = r.first;
+                    cell = r.first->as_dof_handler_iterator(this->get_dof_handler());
                     pu = r.second;
                   }
                 catch (...)
