@@ -23,7 +23,7 @@ small (1536 coarse cells: 300-500 iterations per solve, E-1129-D15 smoke 5). Res
 (lithosphere, mantle/diag/boundary_layer_resolution.py), 2 x 2^GLOBAL_REF equal layers below, ~290 km laterally.
 Env: ASPECT_NP (4, MPI processes), ASPECT_LAT_REF (5), ASPECT_TOP_DZ_KM (50), ASPECT_JOB_H (5.6, hours this script may
 take), ASPECT_STOKES (unset = default solver | amg = block AMG), ASPECT_SMOKE, ASPECT_STEPS (steps per smoke piece, 5),
-ASPECT_CFL (1), ASPECT_TOL (1e-7), ASPECT_CHEAP (1000), ASPECT_EXPENSIVE (1000; 0 on 16 GB machines), ASPECT_END_MYR (model time to stop at, default the start
+ASPECT_CFL (1), ASPECT_TOL (1e-8), ASPECT_CHEAP (1000), ASPECT_EXPENSIVE (1000; 0 on 16 GB machines), ASPECT_END_MYR (model time to stop at, default the start
 age), ASPECT_RESTART_URL, ASPECT_FREESLIP, DELIVERY.
 Free-slip mode (ASPECT_FREESLIP=1, needs a checkpoint): the dynamic topography of the prescribed-velocity run contains the
 surface stress that enforces the plate velocities (E-1129-D15 test 2: RMS ~14 km), so it is recomputed as in forward models
@@ -47,7 +47,7 @@ JOB_H = float(os.environ.get("ASPECT_JOB_H", "5.6"))   # technical: GitHub tool 
 KILL_GRACE_S = 1200                       # technical: hard stop this long after the wall time: one step (Kaggle ~12 min) + checkpoint (PARAM_AUDIT 12.12)
 PACK_MARGIN_S = 600                       # technical: final packing (restart ~220 MB) and upload after ASPECT (PARAM_AUDIT 12.12)
 CFL = float(os.environ.get("ASPECT_CFL", "1"))   # ASPECT default (parameters.cc:135); larger only after the comparison test (PARAM_AUDIT 12.12)
-TOL = float(os.environ.get("ASPECT_TOL", "1e-7"))   # ASPECT default (parameters.cc:464); free-slip solve 1e-5, its residual floor is 2.1e-6 (PARAM_AUDIT 12.12)
+TOL = float(os.environ.get("ASPECT_TOL", "1e-8"))   # E-1211-M1 suppl. 15: 1e-7 (ASPECT default, parameters.cc:464) let T overshoot; free-slip solve 1e-5, its residual floor is 2.1e-6 (PARAM_AUDIT 12.12)
 CHEAP = int(os.environ.get("ASPECT_CHEAP", "1000"))   # ASPECT default (parameters.cc:488); fewer only for a solver-history test (PARAM_AUDIT 12.12)
 EXPENSIVE = int(os.environ.get("ASPECT_EXPENSIVE", "1000"))   # ASPECT default; 0 = fail cleanly instead of the 18 GB fallback on a 16 GB machine (PARAM_AUDIT 12.12)
 NET_TIMEOUT_S = 900                       # technical: give up and retry a hung apt-get or git clone (as aspect_si2d.py, PARAM_AUDIT 11.17)

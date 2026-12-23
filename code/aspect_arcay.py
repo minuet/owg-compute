@@ -35,6 +35,10 @@ SIDE_T = os.environ.get("ARC_SIDE_T") == "1"   # si: left/right walls held at th
 LWALL = os.environ.get("ARC_LWALL") == "1"     # si: left wall x-velocity held at the push speed from the surface to the young
                                                 # plate's 1200 C isotherm (as the old plate's right side) and 0 below (closed,
                                                 # free vertical slip): no unlimited side inflow (E-1205-18/19, PARAM_AUDIT 11.21)
+RWALL = os.environ.get("ARC_RWALL") == "1"     # si (needs ARC_LWALL): right wall below the old plate's 1200 C isotherm no longer open;
+                                                # it lets out exactly what both walls push in, spread evenly over its depth (free
+                                                # vertical slip): the open side was the only outlet and the old crust sank along it to
+                                                # 400 km (E-1211-25, PARAM_AUDIT 11.21)
 FZ_CFL = 0.2                                      # explicit 2D conduction step, dt = FZ_CFL dx^2 / kappa (stable below 0.25)
 RHO, ALPHA, CP, KAPPA = 3300.0, 3.5e-5, 971.0, 8e-7
 D0 = 9.20e-8                                      # W/m3
@@ -88,7 +92,7 @@ SMOKE = os.environ.get("ASPECT_SMOKE") == "1"
 NP = int(os.environ.get("ARC_NP", "4"))
 BUILD = os.environ.get("ASPECT_BUILD", "all")
 ENV_KEYS = ("ARC_MODE", "ARC_K", "ARC_AY", "ARC_AO", "ARC_ZWZ", "ARC_NP", "ASPECT_END_MYR", "ASPECT_WALL_H", "ARC_VIZ_YR",
-            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T", "ARC_LWALL", "ARC_RAFT", "ARC_REFX0")
+            "ARC_TPOT_C", "ARC_T0", "ARC_SPIN", "ARC_T0_FILE", "ARC_SIDE_T", "ARC_LWALL", "ARC_RWALL", "ARC_RAFT", "ARC_REFX0")
 SPIN = os.environ.get("ARC_SPIN") == "1"            # spin-up (E-1205-09, PARAM_AUDIT 11.21): plates held still (push speed 0) and the
                                                     # junction locked (no weak gouge, as fossil fracture zones, Sandwell & Schubert 1982)
 TAG = f"arc_cool_k{K:g}" if MODE == "cool" else f"arc_k{K:g}_ay{AY:g}_ao{AO:g}_zwz{ZWZ:g}"
@@ -100,6 +104,8 @@ if SIDE_T and MODE != "cool":
     TAG += "_sideT"
 if LWALL and MODE != "cool":
     TAG += "_lw"
+if RWALL and MODE != "cool":
+    TAG += "_rw"
 if RAFT and MODE != "cool":
     TAG += "_raft"
 if REFX0 and MODE != "cool":
@@ -280,17 +286,24 @@ end
             zl = info['z1200_young_km'] * 1e3
             lw_ind = f" || x<={PUSH_R_W * 1e3:g}"
             lw_v = f"if(x<={PUSH_R_W * 1e3:g} && H-y>{zl:.0f}, 0, {v_s:.6g})"
+        rw_ind, rw_v = "", f"{-v_s:.6g}"
+        if RWALL:                      # right wall: push speed down to the old plate's 1200 C isotherm (as before); below it a
+            assert LWALL, "ARC_RWALL needs ARC_LWALL"   # uniform outflow that balances the inflow of both walls (mass balance)
+            zr = info['z1200_old_km'] * 1e3
+            v_out = v_s * (info['z1200_young_km'] * 1e3 + zr) / (H - zr)
+            rw_ind = f" || x>={(X_KM - PUSH_R_W) * 1e3:g}"
+            rw_v = f"if(x>={(X_KM - PUSH_R_W) * 1e3:g} && H-y>{zr:.0f}, {v_out:.6g}, {-v_s:.6g})"
         push = f"""set Prescribe internal velocities = true
 subsection Prescribed velocities
   subsection Indicator function
     set Variable names = x,y,t
     set Function constants = H={H:g}
-    set Function expression = if((x<={PUSH_L_X * 1e3:g} && H-y<={PUSH_L_Z * 1e3:g}) || (x>={(X_KM - PUSH_R_W) * 1e3:g} && H-y<={info['z1200_old_km'] * 1e3:.0f}){lw_ind}, 1, 0); 0
+    set Function expression = if((x<={PUSH_L_X * 1e3:g} && H-y<={PUSH_L_Z * 1e3:g}) || (x>={(X_KM - PUSH_R_W) * 1e3:g} && H-y<={info['z1200_old_km'] * 1e3:.0f}){lw_ind}{rw_ind}, 1, 0); 0
   end
   subsection Velocity function
     set Variable names = x,y,t
     set Function constants = H={H:g}
-    set Function expression = if(x<{X_KM * 1e3 / 2:g}, {lw_v}, {-v_s:.6g}); 0
+    set Function expression = if(x<{X_KM * 1e3 / 2:g}, {lw_v}, {rw_v}); 0
   end
 end
 """
