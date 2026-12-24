@@ -37,6 +37,9 @@ SITES = {
 }
 SITES["tv_soil_md"] = dict(SITES["tv_soil"], SOIL=dict(SITES["tv_soil"]["SOIL"], MD=True))  # 成片滑坡版（PARAM_AUDIT 13.8 补充 2）
 SITES["tv_soil_mdr"] = dict(SITES["tv_soil"], SOIL=dict(SITES["tv_soil"]["SOIL"], MD="rect"))  # 矩形滑块搜索版（补充 3）
+SITES["tv_soil_mdh"] = dict(SITES["tv_soil"], SOIL=dict(SITES["tv_soil"]["SOIL"], MD="rect", HYD="d95",   # + Dietrich 1995 水文（补充 5）
+                           N1=0.5, K2=3.456, N2=1.4, H0=1.5))   # 1/m、m/天（4e-5 m/s）、1/m、m：Dietrich 1995 第 395 页 TV 实测
+SITES["tv_soil_ovf"] = dict(SITES["tv_soil_mdh"], SOIL=dict(SITES["tv_soil_mdh"]["SOIL"], OVF_C=2000.0))  # + 坡面流冲刷门槛 A·S² > C（补充 6，C 同 13.5）
 AMS_T = np.array([2.0, 5.0, 10.0, 25.0, 50.0, 100.0, 200.0, 500.0, 1000.0])  # NOAA Atlas 14 表头重现期 年（1/AEP）
 
 
@@ -61,6 +64,21 @@ def max_daily_rain(rng, depth, n_years):
     return float(depth[-1] + (depth[-1] - depth[-2]) / (x[-1] - x[-2]) * (lt - x[-1]))
 
 
+def sat_d95(qr, A, th, h, SO):
+    """稳态饱和度 m = (h − y_w)/h（Dietrich 1995 式 12～15，TV 实测）：渗透率随深度指数衰减，h0 = min(h, H0) 以上
+    k = K1·e^(−N1·y·cosθ)，以下（含厚坡积物下部与基岩）k = K2·e^(−N2·y·cosθ)；坡面平行流，q·a = b·sinθ·∫k·cosθ dy（b = 1 m 格宽）。
+    qr m/天，A m²，K1、K2 m/天（PARAM_AUDIT 13.8 补充 5）。"""
+    c = np.cos(th)
+    rhs = qr * A / np.maximum(np.sin(th), 1e-9)
+    h0 = np.minimum(h, SO["H0"])
+    bed = SO["K2"] / SO["N2"] * np.exp(-SO["N2"] * h0 * c)                 # h0 以下的输水能力
+    arg = (rhs - bed) * SO["N1"] / SO["K1"] + np.exp(-SO["N1"] * h0 * c)
+    yw_up = -np.log(np.clip(arg, 1e-300, None)) / (SO["N1"] * c)            # 水位在 h0 以上
+    yw_lo = -np.log(np.clip(rhs * SO["N2"] / SO["K2"], 1e-300, None)) / (SO["N2"] * c)   # 水位在 h0 以下
+    yw = np.where(rhs > bed, yw_up, yw_lo)
+    return np.clip((h - yw) / np.maximum(h, 1e-6), 0.0, 1.0)
+
+
 def creep_soil(g, zz, h, D, dt):
     """线性蠕移 q = −D∇z，按可用土量封顶（Dietrich 1995）；返回土厚变化（m）。"""
     q = -D * g.calc_grad_at_link(zz)
@@ -81,14 +99,14 @@ def rankine_k(th, phi, a):
     return (base - rt) / cp ** 2 - 1.0, (base + rt) / cp ** 2 - 1.0   # Ka, Kp
 
 
-def mdstab_fail(n, cand, z, th, m, ux, uy, SO):
+def mdstab_fail(n, cand, z, th, m, ux, uy, SO, return_fs=False):
     """成片浅层滑坡（PARAM_AUDIT 13.8 补充 2）：候选 = 无限坡 FS < 1 的格按四邻接连成的片；每片按 Milledge 2014 下限解
     （式 7、12、15、19，δ = θ）算整体安全系数：底面摩擦 + 黏聚，两侧静止土压力摩擦 + 黏聚，坡脚被动土压力，坡顶主动土压力；
     驱动力按各格向量相加（Bellugi 2015）。返回 (失稳格布尔数组, 各失稳片面积 m²)。所有二维数组 n×n，格宽 1 m。"""
     from scipy.ndimage import label
     lab, nl = label(cand.reshape(n, n))
     if nl == 0:
-        return np.zeros(n * n, bool), np.array([])
+        return (lab.ravel(), np.array([np.inf]), np.array([0])) if return_fs else (np.zeros(n * n, bool), np.array([]))
     lab = lab.ravel()
     gs, gw, phi = SO["RHO_S"] * SO["G"], SO["RHO_W"] * SO["G"], np.radians(SO["PHI"])
     tphi, C = np.tan(phi), SO["C"]
@@ -118,9 +136,11 @@ def mdstab_fail(n, cand, z, th, m, ux, uy, SO):
         updown = np.where(cth > 0, kp * p2, -ka * p2)                     # 坡脚被动阻力（式 12，δ = θ），坡顶主动推力
         R += np.bincount(L[edge], (fr * updown + (1 - fr) * cross)[edge], nl + 1)
     fs = R / np.maximum(Dm, 1e-30)
-    bad = fs < 1.0
-    bad[0] = False
+    fs[0] = np.inf
     area = np.bincount(L, minlength=nl + 1)
+    if return_fs:
+        return lab, fs, area
+    bad = fs < 1.0
     return bad[lab], area[bad]
 
 
@@ -277,6 +297,7 @@ def main():
         tphi = np.tan(np.radians(SO["PHI"]))
         n_fail = 0
         slide_areas = []
+        n_ovf = 0
     rec = {"site": site, "channel_head_C": chc, "kmode": kmode, "D_over_K_ksn": D * ksn / E, "window": [r, c], "nb": nb, "seed": seed, "noise": noise, "ksn_25": ksn, "ksn_cells": nk,
            "K_sp": kk, "debris": dfc and {"kdf": dfc["kdf"], "cal": sys.argv[12]}, "real": rb.measure(real), "checks": []}
     print("窗口 (%d,%d) %d m，k_sn=%.3g（%d 格），K=%.3g（%.0fs）" % (r, c, size, ksn, nk, kk, time.time() - t0), flush=True)
@@ -291,7 +312,10 @@ def main():
             th = np.arctan(S_)
             sn, cs = np.sin(th), np.cos(th)
             qr = max_daily_rain(rng, rain, DT)
-            W = np.minimum(qr * g.at_node["drainage_area"] / (SO["K1"] * np.maximum(h, 1e-6) * np.maximum(sn, 1e-9)), 1.0)
+            if SO.get("HYD") == "d95":
+                W = sat_d95(qr, g.at_node["drainage_area"], th, h, SO)
+            else:
+                W = np.minimum(qr * g.at_node["drainage_area"] / (SO["K1"] * np.maximum(h, 1e-6) * np.maximum(sn, 1e-9)), 1.0)
             fs = (SO["C"] + (SO["RHO_S"] - W * SO["RHO_W"]) * SO["G"] * h * cs ** 2 * tphi) / (
                 SO["RHO_S"] * SO["G"] * np.maximum(h, 1e-9) * np.maximum(sn * cs, 1e-12))
             fail = core & (h > 0) & (fs < 1.0)
@@ -325,6 +349,11 @@ def main():
             take = np.minimum(dz, h)
             h -= take
             ebed -= dz - take
+            if SO.get("OVF_C"):  # 坡面流冲刷坡积物：A·S² > C 的格，坡面流剪应力超过地表临界剪应力，土被冲走（PARAM_AUDIT 13.8 补充 6）
+                ov = core & (g.at_node["drainage_area"] * g.at_node["topographic__steepest_slope"] ** 2 > SO["OVF_C"])
+                n_ovf += int((ov & (h > 0)).sum())
+                h[ov] = 0.0
+                zz[ov] = ebed[ov]
             dts = DT / SO["NSUB"]
             sec = np.sqrt(1.0 + g.at_node["topographic__steepest_slope"] ** 2)  # 1/cosθ（PARAM_AUDIT 13.8 补充 1）
             if os.environ.get("OWG_DIAG_NOSEC"):  # 诊断开关：恢复竖直方向生成（E-1221-H1 对照）
@@ -365,6 +394,9 @@ def main():
                     m["soil"]["slide_area_q"] = np.percentile(sa, (10, 50, 90)).tolist() if len(sa) else []
                     print("    成片滑坡 %d 次/千年，面积 p10/50/90 %s m²" % (m["soil"]["slides_per_kyr"], m["soil"]["slide_area_q"]), flush=True)
                     slide_areas = []
+                if SO.get("OVF_C"):
+                    m["soil"]["ovf_strip_cells_per_kyr"] = n_ovf / (T_CHECK / 1000.0)
+                    n_ovf = 0
                 print("    土厚 均值 %.2f m 中位 %.2f p90 %.2f 裸岩 %.3f 滑坡格/千年 %.0f" % (
                     m["soil"]["mean"], m["soil"]["q"][1], m["soil"]["q"][2], m["soil"]["bare_frac"], m["soil"]["fail_cells_per_kyr"]), flush=True)
             rec["checks"].append(m)
